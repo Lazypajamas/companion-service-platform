@@ -72,6 +72,38 @@ class WorkflowServiceTest {
         );
         Long applicationId = withApplications.applications().get(0).id();
         orderService.shortlist(admin.getId(), created.summary().id(), new Requests.Shortlist(List.of(applicationId)));
+        assertThat(orderService.requireOrder(created.summary().id()).getStatus())
+                .isEqualTo(Enums.OrderStatus.RECRUITING);
+
+        ViewModels.Auth secondTutor = authService.register(new Requests.Register(
+                "tutor_second", "Tutor123!", "第二位陪伴师", Enums.Role.TUTOR
+        ));
+        profileService.saveTutorProfile(secondTutor.user().id(), new Requests.TutorProfile(
+                "测试大学 · 英语专业",
+                "第二位测试陪伴师。",
+                List.of(new Requests.Capability(
+                        Enums.ServiceType.SUBJECT, "英语", Enums.GradeBand.JUNIOR, Enums.LessonMode.OFFLINE
+                ))
+        ));
+        ViewModels.TutorProfile secondProfile = profileService.tutorProfileByUser(secondTutor.user().id());
+        profileService.reviewTutor(secondProfile.id(), new Requests.ReviewTutor(Enums.ApprovalStatus.APPROVED, "通过"));
+        assertThat(orderService.tutorAvailableOrders(secondTutor.user().id())).hasSize(1);
+        orderService.apply(secondTutor.user().id(), created.summary().id(),
+                new Requests.Apply("第二位老师仍可在首次推送后报名。"));
+
+        ViewModels.OrderDetail afterSecondApply = orderService.detail(
+                created.summary().id(), Enums.Role.ADMIN, admin.getId()
+        );
+        Long secondApplicationId = afterSecondApply.applications().stream()
+                .filter(item -> item.tutorId().equals(secondProfile.id()))
+                .findFirst().orElseThrow().id();
+        orderService.shortlist(admin.getId(), created.summary().id(),
+                new Requests.Shortlist(List.of(secondApplicationId)));
+        ViewModels.OrderDetail parentCandidates = orderService.detail(
+                created.summary().id(), Enums.Role.PARENT, parentAuth.user().id()
+        );
+        assertThat(parentCandidates.applications()).hasSize(2);
+
         orderService.selectTutor(parentAuth.user().id(), created.summary().id(),
                 new Requests.SelectTutor(applicationId));
 

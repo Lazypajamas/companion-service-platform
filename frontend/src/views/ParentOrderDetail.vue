@@ -103,8 +103,18 @@ onMounted(load)
         </section>
       </div>
 
-      <section v-if="detail.summary.status === 'PARENT_SELECTING'" class="card section-gap">
-        <div class="section-head"><h2>管理员推荐的陪伴师</h2><span class="muted">请选择一位继续服务</span></div>
+      <section
+        v-if="detail.applications.length && ['RECRUITING', 'PARENT_SELECTING'].includes(detail.summary.status)"
+        class="card section-gap"
+      >
+        <div class="section-head"><h2>管理员推荐的陪伴师</h2><span class="muted">招聘仍可能继续，你可以随时选择</span></div>
+        <el-alert
+          title="管理员仍可能继续推送新的候选人；在你最终确认前，其他老师也仍可报名。"
+          type="info"
+          :closable="false"
+          show-icon
+          class="candidate-tip"
+        />
         <div class="candidate-grid">
           <article v-for="candidate in detail.applications" :key="candidate.id" class="candidate">
             <div class="candidate-avatar">{{ candidate.tutorName.slice(0, 1) }}</div>
@@ -180,6 +190,7 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .progress-card p { color: var(--muted); }
 .section-gap { margin-top: 18px; }
 .candidate-grid, .appointment-list { display: grid; gap: 12px; }
+.candidate-tip { margin-bottom: 14px; }
 .candidate { display: grid; grid-template-columns: auto 1fr auto; gap: 15px; align-items: center; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #fbfdfb; }
 .candidate-avatar { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: #dcebd1; color: var(--brand-dark); font-size: 20px; font-weight: 800; }
 .candidate-main h3 { margin: 0; }

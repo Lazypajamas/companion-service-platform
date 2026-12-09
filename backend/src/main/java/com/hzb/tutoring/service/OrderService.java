@@ -209,16 +209,14 @@ public class OrderService {
                 new LambdaQueryWrapper<ServiceApplication>().eq(ServiceApplication::getOrderId, orderId)
         );
         for (ServiceApplication application : all) {
-            application.setStatus(selectedIds.contains(application.getId())
-                    ? Enums.ApplicationStatus.SHORTLISTED
-                    : Enums.ApplicationStatus.NOT_SHORTLISTED);
-            application.setUpdatedAt(LocalDateTime.now());
-            applicationMapper.updateById(application);
+            if (selectedIds.contains(application.getId())
+                    && application.getStatus() != Enums.ApplicationStatus.SELECTED) {
+                application.setStatus(Enums.ApplicationStatus.SHORTLISTED);
+                application.setUpdatedAt(LocalDateTime.now());
+                applicationMapper.updateById(application);
+            }
         }
-        order.setStatus(Enums.OrderStatus.PARENT_SELECTING);
-        order.setUpdatedAt(LocalDateTime.now());
-        orderMapper.updateById(order);
-        event(orderId, adminId, "SHORTLIST_TUTORS", "管理员向家长推荐候选陪伴师");
+        event(orderId, adminId, "PUSH_CANDIDATE_TO_PARENT", "管理员向家长推送候选陪伴师");
         notificationService.send(order.getParentId(), "候选陪伴师已送达",
                 "订单 #" + orderId + " 已有 " + selected.size() + " 位候选陪伴师，请查看并选择。", "ORDER", orderId);
         for (ServiceApplication application : selected) {
@@ -231,7 +229,8 @@ public class OrderService {
     @Transactional
     public ViewModels.OrderDetail selectTutor(Long parentId, Long orderId, Requests.SelectTutor request) {
         CompanionOrder order = requireOwnedOrder(parentId, orderId);
-        if (order.getStatus() != Enums.OrderStatus.PARENT_SELECTING) {
+        if (order.getStatus() != Enums.OrderStatus.RECRUITING
+                && order.getStatus() != Enums.OrderStatus.PARENT_SELECTING) {
             throw BusinessException.conflict("该订单当前不能选择陪伴师");
         }
         ServiceApplication selected = applicationMapper.selectById(request.applicationId());

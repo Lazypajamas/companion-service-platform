@@ -9,7 +9,6 @@ const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
 const detail = ref<OrderDetail>()
-const selectedApplications = ref<number[]>([])
 const scheduleDialog = ref(false)
 const saving = ref(false)
 const scheduleForm = reactive({ startAt: '', endAt: '' })
@@ -24,7 +23,6 @@ async function load() {
   loading.value = true
   try {
     detail.value = await api.get<any, OrderDetail>(`/admin/orders/${route.params.id}`)
-    selectedApplications.value = []
   } finally {
     loading.value = false
   }
@@ -37,11 +35,13 @@ async function publish() {
   await load()
 }
 
-async function shortlist() {
-  if (!selectedApplications.value.length) return ElMessage.warning('请选择至少一位候选人')
-  await ElMessageBox.confirm('候选人将发送给家长进行最终选择。', '提交候选人')
-  await api.post(`/admin/orders/${route.params.id}/shortlist`, { applicationIds: selectedApplications.value })
-  ElMessage.success('候选陪伴师已发送给家长')
+async function pushCandidate(application: Application) {
+  await ElMessageBox.confirm(
+    `将 ${application.tutorName} 推送给家长后，订单仍会继续招募，其他老师仍可报名。`,
+    '推送候选陪伴师'
+  )
+  await api.post(`/admin/orders/${route.params.id}/shortlist`, { applicationIds: [application.id] })
+  ElMessage.success('候选人已推送给家长')
   await load()
 }
 
@@ -101,9 +101,8 @@ onMounted(load)
       </div>
 
       <div class="action-bar card">
-        <div><strong>当前状态：{{ statusText[detail.summary.status] }}</strong><p>{{ detail.summary.status === 'SUBMITTED' ? '审核需求后发布给陪伴师。' : detail.summary.status === 'RECRUITING' ? '选择适合的报名者，提交给家长。' : detail.summary.status === 'PARENT_SELECTING' ? '等待家长选择陪伴师。' : '服务已匹配，可以安排具体时间。' }}</p></div>
+        <div><strong>当前状态：{{ statusText[detail.summary.status] }}</strong><p>{{ detail.summary.status === 'SUBMITTED' ? '审核需求后发布给陪伴师。' : detail.summary.status === 'RECRUITING' ? '可继续接收报名，并逐位推送候选人给家长。' : detail.summary.status === 'PARENT_SELECTING' ? '等待家长选择陪伴师。' : '服务已匹配，可以安排具体时间。' }}</p></div>
         <el-button v-if="detail.summary.status === 'SUBMITTED'" type="primary" @click="publish">审核并发布</el-button>
-        <el-button v-if="detail.summary.status === 'RECRUITING'" type="primary" @click="shortlist">提交候选人</el-button>
         <el-button v-if="detail.summary.status === 'ACTIVE'" type="primary" @click="scheduleDialog = true">安排服务时间</el-button>
         <el-button
           v-if="!['COMPLETED', 'CANCELLED'].includes(detail.summary.status)"
@@ -132,19 +131,29 @@ onMounted(load)
           <el-timeline>
             <el-timeline-item :timestamp="formatDate(detail.summary.createdAt)" color="#1f7a68">家长提交需求</el-timeline-item>
             <el-timeline-item v-if="detail.summary.status !== 'SUBMITTED'" color="#1f7a68">管理员发布订单</el-timeline-item>
-            <el-timeline-item v-if="['PARENT_SELECTING','ACTIVE','COMPLETED'].includes(detail.summary.status)" color="#1f7a68">管理员提交候选人</el-timeline-item>
+            <el-timeline-item v-if="detail.applications.some(a => ['SHORTLISTED','SELECTED','REJECTED_BY_PARENT'].includes(a.status))" color="#1f7a68">管理员已推送候选人，招聘继续</el-timeline-item>
             <el-timeline-item v-if="['ACTIVE','COMPLETED'].includes(detail.summary.status)" color="#b8d96f">家长确认陪伴师</el-timeline-item>
           </el-timeline>
         </section>
       </div>
 
       <section class="card section-gap">
-        <div class="section-head"><h2>陪伴师报名（{{ detail.applications.length }}）</h2><span class="muted">{{ detail.summary.status === 'RECRUITING' ? '勾选要发送给家长的候选人' : '' }}</span></div>
+        <div class="section-head"><h2>陪伴师报名（{{ detail.applications.length }}）</h2><span class="muted">{{ detail.summary.status === 'RECRUITING' ? '可逐位推送，全部推送后仍可继续接收报名' : '' }}</span></div>
         <div v-if="detail.applications.length" class="applications">
           <article v-for="application in detail.applications" :key="application.id" class="application">
-            <el-checkbox v-if="detail.summary.status === 'RECRUITING'" :value="application.id" v-model="selectedApplications" />
             <div class="app-body">
-              <div class="app-title"><strong>{{ application.tutorName }}</strong><el-tag :type="applicationTag(application.status)">{{ statusText[application.status] }}</el-tag></div>
+              <div class="app-title">
+                <strong>{{ application.tutorName }}</strong>
+                <div class="app-actions">
+                  <el-tag :type="applicationTag(application.status)">{{ statusText[application.status] }}</el-tag>
+                  <el-button
+                    v-if="detail.summary.status === 'RECRUITING' && application.status === 'APPLIED'"
+                    size="small"
+                    type="primary"
+                    @click="pushCandidate(application)"
+                  >推送给家长</el-button>
+                </div>
+              </div>
               <p class="education">{{ application.education }}</p>
               <p>“{{ application.message }}”</p>
               <small>{{ formatDate(application.appliedAt) }}</small>
@@ -198,6 +207,7 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .applications { display: grid; gap: 10px; }
 .application { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
 .app-body { flex: 1; }
+.app-actions { display: flex; align-items: center; gap: 8px; }
 .app-title, .appointment-head, .time-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .application p { color: var(--muted); margin: 8px 0; line-height: 1.6; }
 .application small, .time-row { color: var(--muted); font-size: 12px; }

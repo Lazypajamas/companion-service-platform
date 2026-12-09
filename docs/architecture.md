@@ -30,8 +30,8 @@ flowchart LR
 SUBMITTED 待审核
   ↓ 管理员发布
 RECRUITING 招募中
-  ↓ 管理员筛选候选人
-PARENT_SELECTING 待家长选择
+  ├─ 管理员可持续推送新的候选人
+  └─ 家长可随时从已推送候选人中选择
   ↓ 家长选择
 ACTIVE 服务中
   ↓ 全部服务次数完成
