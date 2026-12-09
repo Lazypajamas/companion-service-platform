@@ -35,6 +35,9 @@ public final class ViewModels {
                                LocalDateTime readAt, LocalDateTime createdAt) {}
     public record CancelReview(Long appointmentId, Long orderId, String childName, String tutorName,
                                LocalDateTime startAt, LocalDateTime endAt, String reason) {}
+    public record StudentListItem(Long id, String name, Enums.GradeBand gradeBand, String notes,
+                                  Long parentId, String parentName, String parentUsername,
+                                  long totalOrders, long activeOrders, long completedSessions) {}
     public record Dashboard(long totalOrders, long recruitingOrders, long activeOrders,
                             long completedSessions, long pendingTutors) {}
 }

@@ -129,6 +129,33 @@ public class ProfileService {
         return tutorMapper.selectList(query).stream().map(this::tutorProfileView).toList();
     }
 
+    public List<ViewModels.StudentListItem> studentProfiles() {
+        return childMapper.selectList(new LambdaQueryWrapper<ChildProfile>()
+                        .orderByAsc(ChildProfile::getGradeBand)
+                        .orderByAsc(ChildProfile::getName))
+                .stream()
+                .map(child -> {
+                    AppUser parent = userMapper.selectById(child.getParentId());
+                    var orders = orderMapper.selectList(new LambdaQueryWrapper<CompanionOrder>()
+                            .eq(CompanionOrder::getChildId, child.getId()));
+                    long active = orders.stream().filter(order ->
+                            order.getStatus() == Enums.OrderStatus.ACTIVE
+                                    || order.getStatus() == Enums.OrderStatus.RECRUITING
+                                    || order.getStatus() == Enums.OrderStatus.PARENT_SELECTING).count();
+                    long completed = orders.stream()
+                            .mapToLong(order -> order.getCompletedSessions() == null ? 0 : order.getCompletedSessions())
+                            .sum();
+                    return new ViewModels.StudentListItem(
+                            child.getId(), child.getName(), child.getGradeBand(), child.getNotes(),
+                            child.getParentId(),
+                            parent == null ? "未知家长" : parent.getDisplayName(),
+                            parent == null ? "" : parent.getUsername(),
+                            orders.size(), active, completed
+                    );
+                })
+                .toList();
+    }
+
     public void reviewTutor(Long profileId, Requests.ReviewTutor request) {
         TutorProfile profile = tutorMapper.selectById(profileId);
         if (profile == null) throw BusinessException.notFound("陪伴师资料不存在");

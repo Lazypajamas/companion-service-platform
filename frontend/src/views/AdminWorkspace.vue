@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, formatDate, gradeText, serviceText, statusText } from '../api'
-import type { CancelReview, Dashboard, OrderSummary, TutorProfile } from '../types'
+import type { CancelReview, Dashboard, OrderSummary, StudentListItem, TutorProfile } from '../types'
 
 const router = useRouter()
 const tab = ref('orders')
@@ -14,6 +14,7 @@ const loading = ref(true)
 const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOrders: 0, completedSessions: 0, pendingTutors: 0 })
 const orders = ref<OrderSummary[]>([])
 const tutors = ref<TutorProfile[]>([])
+const students = ref<StudentListItem[]>([])
 const cancelReviews = ref<CancelReview[]>([])
 const reviewDialog = ref(false)
 const currentTutor = ref<TutorProfile>()
@@ -33,10 +34,11 @@ function reactiveReview() {
 async function load() {
   loading.value = true
   try {
-    ;[dashboard.value, orders.value, tutors.value, cancelReviews.value] = await Promise.all([
+    ;[dashboard.value, orders.value, tutors.value, students.value, cancelReviews.value] = await Promise.all([
       api.get<any, Dashboard>('/admin/dashboard'),
       api.get<any, OrderSummary[]>('/admin/orders'),
       api.get<any, TutorProfile[]>('/admin/tutors'),
+      api.get<any, StudentListItem[]>('/admin/students'),
       api.get<any, CancelReview[]>('/admin/cancel-reviews')
     ])
   } finally {
@@ -161,24 +163,58 @@ onMounted(load)
         </section>
       </el-tab-pane>
 
-      <el-tab-pane :label="`陪伴师审核 (${tutors.filter(t => t.approvalStatus === 'PENDING').length})`" name="tutors">
-        <div class="tutor-grid">
-          <article v-for="tutor in tutors" :key="tutor.id" class="card tutor-card">
-            <div class="tutor-top"><div class="avatar">{{ tutor.displayName.slice(0,1) }}</div><el-tag :type="statusType(tutor.approvalStatus)">{{ statusText[tutor.approvalStatus] }}</el-tag></div>
-            <h3>{{ tutor.displayName }}</h3>
-            <p class="education">{{ tutor.education }}</p>
-            <p class="bio">{{ tutor.bio }}</p>
-            <div class="cap-list">
-              <el-tag v-for="cap in tutor.capabilities" :key="`${cap.serviceType}-${cap.subject}-${cap.gradeBand}-${cap.lessonMode}`" effect="plain">
-                {{ serviceText[cap.serviceType] }} {{ cap.subject || gradeText[cap.gradeBand] }}
-              </el-tag>
-            </div>
-            <div v-if="tutor.approvalStatus !== 'APPROVED'" class="review-actions">
-              <el-button type="primary" @click="openReview(tutor, 'APPROVED')">通过</el-button>
-              <el-button type="danger" plain @click="openReview(tutor, 'REJECTED')">驳回</el-button>
-            </div>
-          </article>
-        </div>
+      <el-tab-pane :label="`教师列表 (${tutors.length})`" name="tutors">
+        <section class="card">
+          <div class="section-head">
+            <h2>教师列表</h2>
+            <span class="muted">待审核 {{ tutors.filter(t => t.approvalStatus === 'PENDING').length }} 人</span>
+          </div>
+          <el-table :data="tutors" style="width:100%">
+            <el-table-column label="教师" min-width="150">
+              <template #default="{ row }">
+                <div class="teacher-cell"><div class="avatar">{{ row.displayName.slice(0, 1) }}</div><div><strong>{{ row.displayName }}</strong><div class="muted small">{{ row.education }}</div></div></div>
+              </template>
+            </el-table-column>
+            <el-table-column prop="bio" label="个人介绍" min-width="240" show-overflow-tooltip />
+            <el-table-column label="服务能力" min-width="280">
+              <template #default="{ row }">
+                <div class="cap-list">
+                  <el-tag v-for="cap in row.capabilities" :key="`${cap.serviceType}-${cap.subject}-${cap.gradeBand}-${cap.lessonMode}`" effect="plain">
+                    {{ serviceText[cap.serviceType] }} · {{ cap.subject || gradeText[cap.gradeBand] }}
+                  </el-tag>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.approvalStatus)">{{ statusText[row.approvalStatus] }}</el-tag></template></el-table-column>
+            <el-table-column label="操作" width="180">
+              <template #default="{ row }">
+                <div v-if="row.approvalStatus !== 'APPROVED'" class="review-actions">
+                  <el-button size="small" type="primary" @click="openReview(row, 'APPROVED')">通过</el-button>
+                  <el-button size="small" type="danger" plain @click="openReview(row, 'REJECTED')">驳回</el-button>
+                </div>
+                <span v-else class="muted small">已认证</span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+      </el-tab-pane>
+
+      <el-tab-pane :label="`学生列表 (${students.length})`" name="students">
+        <section class="card">
+          <div class="section-head">
+            <h2>学生列表</h2>
+            <span class="muted">按年级排序，展示学生档案与家长信息</span>
+          </div>
+          <el-table :data="students" style="width:100%">
+            <el-table-column prop="name" label="学生" min-width="110" />
+            <el-table-column label="年级" width="90"><template #default="{ row }">{{ gradeText[row.gradeBand] }}</template></el-table-column>
+            <el-table-column label="家长" min-width="150"><template #default="{ row }"><div>{{ row.parentName }}</div><div class="muted small">{{ row.parentUsername }}</div></template></el-table-column>
+            <el-table-column prop="notes" label="成长备注" min-width="280" show-overflow-tooltip />
+            <el-table-column prop="totalOrders" label="订单数" width="90" />
+            <el-table-column prop="activeOrders" label="进行中" width="90" />
+            <el-table-column prop="completedSessions" label="完成服务" width="100" />
+          </el-table>
+        </section>
       </el-tab-pane>
 
       <el-tab-pane :label="`取消审核 (${cancelReviews.length})`" name="cancel">
@@ -221,13 +257,10 @@ onMounted(load)
 .filter-row strong { color: var(--brand-dark); }
 .admin-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }
 :deep(.el-table__row) { cursor: pointer; }
-.tutor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-.tutor-top { display: flex; justify-content: space-between; align-items: center; }
 .avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #dcebd1; color: var(--brand-dark); font-size: 19px; font-weight: 800; }
-.tutor-card h3 { margin: 14px 0 4px; }
-.education { color: var(--brand); font-size: 13px; margin: 0; }
-.bio { color: var(--muted); line-height: 1.65; min-height: 52px; }
 .cap-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
 .review-actions { display: flex; justify-content: flex-end; }
+.teacher-cell { display: flex; align-items: center; gap: 11px; }
+.small { font-size: 12px; }
 </style>
 

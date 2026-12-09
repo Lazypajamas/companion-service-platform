@@ -113,4 +113,16 @@ export interface CancelReview {
   endAt: string
   reason: string
 }
+export interface StudentListItem {
+  id: number
+  name: string
+  gradeBand: GradeBand
+  notes?: string
+  parentId: number
+  parentName: string
+  parentUsername: string
+  totalOrders: number
+  activeOrders: number
+  completedSessions: number
+}
 
