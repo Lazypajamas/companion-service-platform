@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { api, formatDate, gradeText, serviceText, statusText } from '../api'
+import type { Dashboard, OrderSummary, TutorProfile } from '../types'
+
+const router = useRouter()
+const tab = ref('orders')
+const loading = ref(true)
+const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOrders: 0, completedSessions: 0, pendingTutors: 0 })
+const orders = ref<OrderSummary[]>([])
+const tutors = ref<TutorProfile[]>([])
+const reviewDialog = ref(false)
+const currentTutor = ref<TutorProfile>()
+const reviewForm = reactiveReview()
+const saving = ref(false)
+
+function reactiveReview() {
+  return { status: 'APPROVED' as 'APPROVED' | 'REJECTED', note: '' }
+}
+
+async function load() {
+  loading.value = true
+  try {
+    ;[dashboard.value, orders.value, tutors.value] = await Promise.all([
+      api.get<any, Dashboard>('/admin/dashboard'),
+      api.get<any, OrderSummary[]>('/admin/orders'),
+      api.get<any, TutorProfile[]>('/admin/tutors')
+    ])
+  } finally {
+    loading.value = false
+  }
+}
+
+function statusType(status: string) {
+  if (status === 'ACTIVE' || status === 'APPROVED') return 'success'
+  if (status === 'RECRUITING' || status === 'PARENT_SELECTING' || status === 'PENDING') return 'warning'
+  if (status === 'REJECTED') return 'danger'
+  return 'info'
+}
+
+function openReview(tutor: TutorProfile, status: 'APPROVED' | 'REJECTED') {
+  currentTutor.value = tutor
+  reviewForm.status = status
+  reviewForm.note = ''
+  reviewDialog.value = true
+}
+
+async function submitReview() {
+  if (!currentTutor.value) return
+  saving.value = true
+  try {
+    await api.post(`/admin/tutors/${currentTutor.value.id}/review`, reviewForm)
+    ElMessage.success(reviewForm.status === 'APPROVED' ? '已通过审核' : '已驳回资料')
+    reviewDialog.value = false
+    await load()
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <main class="page" v-loading="loading">
+    <div class="admin-head">
+      <div>
+        <p class="eyebrow">机构运营中心</p>
+        <h1 class="page-title">把真实需求交给合适的陪伴师</h1>
+        <p class="page-subtitle">审核订单、筛选候选人，并持续查看服务完成情况。</p>
+      </div>
+    </div>
+
+    <section class="grid grid-3 stats">
+      <div class="card"><span class="soft-label">全部订单</span><div class="value">{{ dashboard.totalOrders }}</div></div>
+      <div class="card"><span class="soft-label">招募中</span><div class="value">{{ dashboard.recruitingOrders }}</div></div>
+      <div class="card"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div></div>
+    </section>
+
+    <el-tabs v-model="tab" class="admin-tabs">
+      <el-tab-pane :label="`服务订单 (${orders.length})`" name="orders">
+        <section class="card">
+          <el-table :data="orders" style="width:100%" @row-click="(row: OrderSummary) => router.push(`/admin/orders/${row.id}`)">
+            <el-table-column prop="id" label="订单" width="80"><template #default="{ row }">#{{ row.id }}</template></el-table-column>
+            <el-table-column label="服务" min-width="170"><template #default="{ row }">{{ serviceText[row.serviceType] }}<span v-if="row.subject"> · {{ row.subject }}</span></template></el-table-column>
+            <el-table-column label="孩子" min-width="110"><template #default="{ row }">{{ row.childName }} · {{ gradeText[row.gradeBand] }}</template></el-table-column>
+            <el-table-column prop="scheduleText" label="期望时间" min-width="180" />
+            <el-table-column label="陪伴师" min-width="100"><template #default="{ row }">{{ row.tutorName || '待选择' }}</template></el-table-column>
+            <el-table-column label="状态" width="120"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusText[row.status] }}</el-tag></template></el-table-column>
+            <el-table-column label="创建时间" width="150"><template #default="{ row }">{{ formatDate(row.createdAt) }}</template></el-table-column>
+          </el-table>
+        </section>
+      </el-tab-pane>
+
+      <el-tab-pane :label="`陪伴师审核 (${tutors.filter(t => t.approvalStatus === 'PENDING').length})`" name="tutors">
+        <div class="tutor-grid">
+          <article v-for="tutor in tutors" :key="tutor.id" class="card tutor-card">
+            <div class="tutor-top"><div class="avatar">{{ tutor.displayName.slice(0,1) }}</div><el-tag :type="statusType(tutor.approvalStatus)">{{ statusText[tutor.approvalStatus] }}</el-tag></div>
+            <h3>{{ tutor.displayName }}</h3>
+            <p class="education">{{ tutor.education }}</p>
+            <p class="bio">{{ tutor.bio }}</p>
+            <div class="cap-list">
+              <el-tag v-for="cap in tutor.capabilities" :key="`${cap.serviceType}-${cap.subject}-${cap.gradeBand}-${cap.lessonMode}`" effect="plain">
+                {{ serviceText[cap.serviceType] }} {{ cap.subject || gradeText[cap.gradeBand] }}
+              </el-tag>
+            </div>
+            <div v-if="tutor.approvalStatus !== 'APPROVED'" class="review-actions">
+              <el-button type="primary" @click="openReview(tutor, 'APPROVED')">通过</el-button>
+              <el-button type="danger" plain @click="openReview(tutor, 'REJECTED')">驳回</el-button>
+            </div>
+          </article>
+        </div>
+      </el-tab-pane>
+    </el-tabs>
+
+    <el-dialog v-model="reviewDialog" :title="reviewForm.status === 'APPROVED' ? '通过陪伴师审核' : '驳回陪伴师资料'" width="520px">
+      <p class="muted">{{ currentTutor?.displayName }} · {{ currentTutor?.education }}</p>
+      <el-input v-model="reviewForm.note" type="textarea" :rows="3" :placeholder="reviewForm.status === 'APPROVED' ? '审核备注（可选）' : '请填写需要修改的内容'" />
+      <template #footer><el-button @click="reviewDialog = false">取消</el-button><el-button :type="reviewForm.status === 'APPROVED' ? 'primary' : 'danger'" :loading="saving" @click="submitReview">确认</el-button></template>
+    </el-dialog>
+  </main>
+</template>
+
+<style scoped>
+.admin-head { margin: 8px 0 24px; }
+.eyebrow { color: var(--brand); font-size: 12px; letter-spacing: 2px; font-weight: 700; margin: 0 0 8px; }
+.stats { margin-bottom: 18px; }
+.admin-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }
+:deep(.el-table__row) { cursor: pointer; }
+.tutor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.tutor-top { display: flex; justify-content: space-between; align-items: center; }
+.avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #dcebd1; color: var(--brand-dark); font-size: 19px; font-weight: 800; }
+.tutor-card h3 { margin: 14px 0 4px; }
+.education { color: var(--brand); font-size: 13px; margin: 0; }
+.bio { color: var(--muted); line-height: 1.65; min-height: 52px; }
+.cap-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.review-actions { display: flex; justify-content: flex-end; }
+</style>
+

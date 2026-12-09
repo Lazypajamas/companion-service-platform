@@ -1,0 +1,223 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
+import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
+import type { Application, Capability, Dashboard, GradeBand, LessonMode, OrderSummary, ServiceType, TutorProfile } from '../types'
+
+const router = useRouter()
+const tab = ref('market')
+const loading = ref(true)
+const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOrders: 0, completedSessions: 0, pendingTutors: 0 })
+const profile = ref<TutorProfile>()
+const available = ref<OrderSummary[]>([])
+const applications = ref<Application[]>([])
+const activeOrders = ref<OrderSummary[]>([])
+const applyDialog = ref(false)
+const applyTarget = ref<OrderSummary>()
+const applyMessage = ref('')
+const saving = ref(false)
+const profileForm = reactive({
+  education: '',
+  bio: '',
+  capabilities: [] as Capability[]
+})
+
+async function load() {
+  loading.value = true
+  try {
+    ;[dashboard.value, profile.value] = await Promise.all([
+      api.get<any, Dashboard>('/tutor/dashboard'),
+      api.get<any, TutorProfile>('/tutor/profile')
+    ])
+    profileForm.education = profile.value.education
+    profileForm.bio = profile.value.bio
+    profileForm.capabilities = profile.value.capabilities.map((item) => ({ ...item, id: undefined }))
+    ;[available.value, applications.value, activeOrders.value] = await Promise.all([
+      profile.value.approvalStatus === 'APPROVED' ? api.get<any, OrderSummary[]>('/tutor/orders/available') : Promise.resolve([]),
+      api.get<any, Application[]>('/tutor/applications'),
+      api.get<any, OrderSummary[]>('/tutor/orders')
+    ])
+  } finally {
+    loading.value = false
+  }
+}
+
+function openApply(order: OrderSummary) {
+  applyTarget.value = order
+  applyMessage.value = '我可以胜任该订单，熟悉相应年级的学习特点，能够耐心沟通并持续记录成长变化。'
+  applyDialog.value = true
+}
+
+async function submitApply() {
+  if (!applyTarget.value || !applyMessage.value.trim()) return
+  saving.value = true
+  try {
+    await api.post(`/tutor/orders/${applyTarget.value.id}/apply`, { message: applyMessage.value })
+    ElMessage.success('报名已提交，等待管理员筛选')
+    applyDialog.value = false
+    await load()
+    tab.value = 'applications'
+  } finally {
+    saving.value = false
+  }
+}
+
+function addCapability() {
+  profileForm.capabilities.push({
+    serviceType: 'COMPANION',
+    gradeBand: 'JUNIOR',
+    lessonMode: 'OFFLINE'
+  })
+}
+
+async function saveProfile() {
+  if (!profileForm.education.trim() || !profileForm.bio.trim() || !profileForm.capabilities.length) {
+    return ElMessage.warning('请完整填写教育背景、个人介绍和服务能力')
+  }
+  saving.value = true
+  try {
+    await api.put('/tutor/profile', profileForm)
+    ElMessage.success('资料已提交，等待管理员审核')
+    await load()
+  } finally {
+    saving.value = false
+  }
+}
+
+function tagType(status: string) {
+  if (status === 'APPROVED' || status === 'ACTIVE') return 'success'
+  if (status === 'PENDING' || status === 'SHORTLISTED') return 'warning'
+  if (status === 'REJECTED') return 'danger'
+  return 'info'
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <main class="page" v-loading="loading">
+    <div class="tutor-hero">
+      <div>
+        <p class="eyebrow">陪伴师工作台</p>
+        <h1 class="page-title">你好，{{ profile?.displayName || '陪伴师' }}</h1>
+        <p class="page-subtitle">从接单、打卡到成长反馈，把每一次真实陪伴记录好。</p>
+      </div>
+      <el-tag v-if="profile" size="large" :type="tagType(profile.approvalStatus)">
+        {{ profile.approvalStatus === 'APPROVED' ? '已认证陪伴师' : profile.approvalStatus === 'PENDING' ? '资料待审核' : '审核未通过' }}
+      </el-tag>
+    </div>
+
+    <section class="grid grid-3 stats">
+      <div class="card"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div></div>
+      <div class="card"><span class="soft-label">累计完成陪伴</span><div class="value">{{ dashboard.completedSessions }}</div></div>
+      <div class="card"><span class="soft-label">可报名订单</span><div class="value">{{ available.length }}</div></div>
+    </section>
+
+    <el-tabs v-model="tab" class="workspace-tabs">
+      <el-tab-pane label="订单大厅" name="market">
+        <div v-if="profile?.approvalStatus !== 'APPROVED'" class="card review-banner">
+          <strong>完成资料审核后才能报名订单</strong>
+          <p>请到“我的资料”完善教育背景、服务类型、年级和授课方式，提交后由管理员审核。</p>
+          <el-button type="primary" @click="tab = 'profile'">去完善资料</el-button>
+        </div>
+        <div v-else-if="available.length" class="order-grid">
+          <article v-for="order in available" :key="order.id" class="order-card">
+            <div class="order-top">
+              <span class="soft-label">订单 #{{ order.id }} · {{ formatDate(order.createdAt) }}</span>
+              <el-tag type="success">招募中</el-tag>
+            </div>
+            <h3>{{ serviceText[order.serviceType] }}<template v-if="order.subject"> · {{ order.subject }}</template></h3>
+            <div class="meta"><span>{{ gradeText[order.gradeBand] }}</span><span>{{ modeText[order.lessonMode] }}</span><span>{{ order.scheduleText }}</span><span>{{ order.totalSessions }} 次</span></div>
+            <div class="card-actions">
+              <el-button @click="router.push(`/tutor/orders/${order.id}`)">查看详情</el-button>
+              <el-button type="primary" @click="openApply(order)">申请接单</el-button>
+            </div>
+          </article>
+        </div>
+        <div v-else class="card empty">暂时没有与你能力匹配的新订单。</div>
+      </el-tab-pane>
+
+      <el-tab-pane label="我的报名" name="applications">
+        <div v-if="applications.length" class="application-list">
+          <article v-for="application in applications" :key="application.id" class="card application">
+            <div>
+              <div class="app-head"><strong>订单 #{{ application.orderId }}</strong><el-tag :type="tagType(application.status)">{{ statusText[application.status] }}</el-tag></div>
+              <p>“{{ application.message }}”</p>
+              <small>{{ formatDate(application.appliedAt) }}</small>
+            </div>
+            <el-button @click="router.push(`/tutor/orders/${application.orderId}`)">查看订单</el-button>
+          </article>
+        </div>
+        <div v-else class="card empty">还没有报名记录。</div>
+      </el-tab-pane>
+
+      <el-tab-pane label="我的服务" name="services">
+        <div v-if="activeOrders.length" class="order-grid">
+          <article v-for="order in activeOrders" :key="order.id" class="order-card" @click="router.push(`/tutor/orders/${order.id}`)">
+            <div class="order-top"><span class="soft-label">订单 #{{ order.id }}</span><el-tag :type="tagType(order.status)">{{ statusText[order.status] }}</el-tag></div>
+            <h3>{{ serviceText[order.serviceType] }}<template v-if="order.subject"> · {{ order.subject }}</template></h3>
+            <div class="meta"><span>{{ order.childName }}</span><span>{{ gradeText[order.gradeBand] }}</span><span>{{ order.scheduleText }}</span></div>
+            <div class="progress-line"><span>陪伴进度</span><el-progress :percentage="Math.round(order.completedSessions / order.totalSessions * 100)" /></div>
+          </article>
+        </div>
+        <div v-else class="card empty">还没有匹配成功的服务订单。</div>
+      </el-tab-pane>
+
+      <el-tab-pane label="我的资料" name="profile">
+        <section class="card profile-editor">
+          <div class="section-head"><h2>陪伴师服务资料</h2><el-tag :type="tagType(profile?.approvalStatus || 'PENDING')">{{ statusText[profile?.approvalStatus || 'PENDING'] }}</el-tag></div>
+          <p v-if="profile?.reviewNote" class="review-note">审核意见：{{ profile.reviewNote }}</p>
+          <el-form label-position="top">
+            <el-form-item label="教育背景"><el-input v-model="profileForm.education" placeholder="学校、专业或相关经历" /></el-form-item>
+            <el-form-item label="个人介绍"><el-input v-model="profileForm.bio" type="textarea" :rows="4" placeholder="说明你的陪伴方式、擅长方向和沟通特点" /></el-form-item>
+          </el-form>
+          <div class="section-head capability-head"><h3>服务能力</h3><el-button :icon="Plus" @click="addCapability">添加能力</el-button></div>
+          <div class="capability-list">
+            <div v-for="(capability, index) in profileForm.capabilities" :key="index" class="capability-row">
+              <el-select v-model="capability.serviceType">
+                <el-option label="日常陪读" value="COMPANION" /><el-option label="科目补课" value="SUBJECT" />
+              </el-select>
+              <el-input v-if="capability.serviceType === 'SUBJECT'" v-model="capability.subject" placeholder="科目" />
+              <el-select v-model="capability.gradeBand"><el-option label="小学" value="PRIMARY" /><el-option label="初中" value="JUNIOR" /><el-option label="高中" value="SENIOR" /></el-select>
+              <el-select v-model="capability.lessonMode"><el-option label="线下" value="OFFLINE" /><el-option label="线上" value="ONLINE" /></el-select>
+              <el-button text type="danger" @click="profileForm.capabilities.splice(index, 1)">删除</el-button>
+            </div>
+          </div>
+          <el-button type="primary" :loading="saving" @click="saveProfile">保存并提交审核</el-button>
+        </section>
+      </el-tab-pane>
+    </el-tabs>
+
+    <el-dialog v-model="applyDialog" title="申请接单" width="560px">
+      <p class="muted">向管理员说明你为什么适合这个订单。家长最终只会看到入围候选人的说明。</p>
+      <el-input v-model="applyMessage" type="textarea" :rows="5" />
+      <template #footer><el-button @click="applyDialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="submitApply">提交报名</el-button></template>
+    </el-dialog>
+  </main>
+</template>
+
+<style scoped>
+.tutor-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 8px 0 24px; }
+.eyebrow { color: var(--brand); font-size: 12px; letter-spacing: 2px; font-weight: 700; margin: 0 0 8px; }
+.stats { margin-bottom: 18px; }
+.workspace-tabs { background: transparent; }
+.order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.order-card { cursor: pointer; }
+.order-top, .app-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.progress-line { display: grid; grid-template-columns: 80px 1fr; align-items: center; margin-top: 15px; color: var(--muted); font-size: 13px; }
+.application-list { display: grid; gap: 10px; }
+.application { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.application p { margin: 10px 0; color: var(--muted); }
+.application small { color: var(--muted); }
+.review-banner p { color: var(--muted); margin: 8px 0 16px; }
+.profile-editor { max-width: 920px; }
+.review-note { background: #fff6e8; color: #8f6423; border-radius: 10px; padding: 12px; }
+.capability-head { margin-top: 24px; }
+.capability-list { display: grid; gap: 10px; margin-bottom: 20px; }
+.capability-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 8px; }
+@media (max-width: 760px) { .tutor-hero { flex-direction: column; } .application { align-items: flex-start; flex-direction: column; } .capability-row { grid-template-columns: 1fr 1fr; } }
+</style>
+
