@@ -1,0 +1,39 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: tutoring-platform
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/tutoring_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+  jackson:
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:development-only-secret-change-this-before-deployment-2026}
+    ttl-hours: ${JWT_TTL_HOURS:24}
+  seed-demo: ${APP_SEED_DEMO:true}
+  cors-origin: ${CORS_ORIGIN:http://localhost:5173}
+
+logging:
+  level:
+    com.hzb.tutoring: INFO
+
