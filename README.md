@@ -1,0 +1,99 @@
+# 儿童成长陪伴服务匹配与记录系统
+
+基于 Spring Boot 3、Vue 3 和 MySQL 的多角色课程项目。系统将微信群中的订单招募、老师报名、管理员筛选、家长选择和陪伴反馈流程产品化。
+
+![登录页](docs/login.png)
+
+## 核心流程
+
+```text
+家长提交孩子与服务需求
+  → 管理员审核并发布订单
+  → 匹配能力的陪伴师报名
+  → 管理员筛选候选人并发送给家长
+  → 家长选择陪伴师
+  → 管理员安排具体服务
+  → 陪伴师开始打卡 / 结束打卡 / 提交成长记录
+  → 家长查看反馈并提交意见
+```
+
+## 角色
+
+- 家长：维护孩子档案、提交日常陪读或科目补课需求、在管理员推荐的人选中选择陪伴师、查看成长计划与报告。
+- 陪伴师：维护能力、报名公开订单、查看服务安排、开始/结束打卡并提交结构化成长记录。
+- 管理员：审核陪伴师、审核并发布订单、筛选候选人、安排服务时间、查看服务进度。
+
+## 本地运行
+
+### 方式一：无 MySQL 快速演示
+
+本地已内置 H2 数据库演示配置：
+
+```powershell
+cd backend
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+数据保存在 `backend/data/tutoring.mv.db`。
+
+### 方式二：使用 MySQL
+
+#### 创建数据库
+
+在 MySQL 中创建数据库，并使用环境变量提供连接信息：
+
+```sql
+CREATE DATABASE tutoring_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+```powershell
+$env:DB_URL="jdbc:mysql://localhost:3306/tutoring_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+$env:DB_USERNAME="root"
+$env:DB_PASSWORD="你的密码"
+```
+
+#### 启动后端
+
+```powershell
+cd backend
+mvn spring-boot:run
+```
+
+后端默认为 `http://localhost:8080`。
+
+### 3. 启动前端
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+前端默认为 `http://localhost:5173`。
+
+## 演示账号
+
+首次启动时自动创建：
+
+| 角色 | 用户名 | 密码 |
+|---|---|---|
+| 管理员 | `admin` | `Admin123!` |
+| 家长 | `parent_demo` | `Parent123!` |
+| 陪伴师 | `tutor_demo` | `Tutor123!` |
+
+生产环境应设置 `APP_SEED_DEMO=false`，并更换管理员密码与 JWT 密钥。
+
+## 测试
+
+```powershell
+cd backend
+mvn test
+
+cd ..\frontend
+npm run build
+```
+
+## 部署
+
+`deploy/` 提供 Docker Compose 与 Nginx 配置。详细步骤见 `docs/deployment.md`。
+

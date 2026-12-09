@@ -1,0 +1,106 @@
+package com.hzb.tutoring;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.hzb.tutoring.common.BusinessException;
+import com.hzb.tutoring.domain.AppUser;
+import com.hzb.tutoring.domain.Enums;
+import com.hzb.tutoring.dto.Requests;
+import com.hzb.tutoring.dto.ViewModels;
+import com.hzb.tutoring.mapper.AppUserMapper;
+import com.hzb.tutoring.mapper.CompanionOrderMapper;
+import com.hzb.tutoring.service.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+class WorkflowServiceTest {
+    @Autowired AuthService authService;
+    @Autowired ProfileService profileService;
+    @Autowired OrderService orderService;
+    @Autowired LessonService lessonService;
+    @Autowired AppUserMapper userMapper;
+    @Autowired CompanionOrderMapper orderMapper;
+
+    @Test
+    void completesRecruitSelectAndCompanionServiceWorkflow() {
+        ViewModels.Auth parentAuth = authService.register(new Requests.Register(
+                "parent_test", "Parent123!", "测试家长", Enums.Role.PARENT
+        ));
+        ViewModels.Auth tutorAuth = authService.register(new Requests.Register(
+                "tutor_test", "Tutor123!", "测试陪伴师", Enums.Role.TUTOR
+        ));
+        ViewModels.Child child = profileService.createChild(
+                parentAuth.user().id(),
+                new Requests.Child("小测试", Enums.GradeBand.JUNIOR, "需要英语阅读陪伴")
+        );
+        profileService.saveTutorProfile(tutorAuth.user().id(), new Requests.TutorProfile(
+                "测试大学 · 英语专业",
+                "有耐心，擅长英语阅读和作业陪伴。",
+                List.of(
+                        new Requests.Capability(Enums.ServiceType.COMPANION, null, Enums.GradeBand.JUNIOR, Enums.LessonMode.OFFLINE),
+                        new Requests.Capability(Enums.ServiceType.SUBJECT, "英语", Enums.GradeBand.JUNIOR, Enums.LessonMode.OFFLINE)
+                )
+        ));
+        ViewModels.TutorProfile tutorProfile = profileService.tutorProfileByUser(tutorAuth.user().id());
+        profileService.reviewTutor(tutorProfile.id(), new Requests.ReviewTutor(Enums.ApprovalStatus.APPROVED, "通过"));
+
+        ViewModels.OrderDetail created = orderService.create(parentAuth.user().id(), new Requests.CreateOrder(
+                child.id(), Enums.ServiceType.SUBJECT, "英语", Enums.GradeBand.JUNIOR,
+                Enums.LessonMode.OFFLINE, "提升英语阅读信心", "遇到生词容易畏难",
+                "周二、周五 19:30-21:00", "福州市测试地址", 1
+        ));
+        AppUser admin = userMapper.selectOne(new LambdaQueryWrapper<AppUser>()
+                .eq(AppUser::getUsername, "admin"));
+        orderService.publish(admin.getId(), created.summary().id());
+
+        assertThat(orderService.tutorAvailableOrders(tutorAuth.user().id())).hasSize(1);
+        orderService.apply(tutorAuth.user().id(), created.summary().id(),
+                new Requests.Apply("熟悉英语阅读方法，可以持续陪伴。"));
+        ViewModels.OrderDetail withApplications = orderService.detail(
+                created.summary().id(), Enums.Role.ADMIN, admin.getId()
+        );
+        Long applicationId = withApplications.applications().get(0).id();
+        orderService.shortlist(admin.getId(), created.summary().id(), new Requests.Shortlist(List.of(applicationId)));
+        orderService.selectTutor(parentAuth.user().id(), created.summary().id(),
+                new Requests.SelectTutor(applicationId));
+
+        LocalDateTime start = LocalDateTime.now().minusMinutes(10);
+        ViewModels.Appointment appointment = lessonService.createAppointment(
+                admin.getId(), created.summary().id(),
+                new Requests.Appointment(start, start.plusHours(1))
+        );
+        lessonService.checkIn(tutorAuth.user().id(), appointment.id());
+        lessonService.complete(tutorAuth.user().id(), appointment.id(), new Requests.CompleteLesson(
+                "完成英语阅读两篇，正确率约 80%。", "背诵任务已完成。",
+                "专注度良好。", "阅读信心有所提升。", "主动整理生词。",
+                "遇到长难句仍需要提示。", "下次继续练习长难句。"
+        ));
+
+        ViewModels.OrderDetail completed = orderService.detail(
+                created.summary().id(), Enums.Role.PARENT, parentAuth.user().id()
+        );
+        assertThat(completed.summary().status()).isEqualTo(Enums.OrderStatus.COMPLETED);
+        assertThat(completed.summary().completedSessions()).isEqualTo(1);
+        assertThat(completed.appointments().get(0).report().getStudyCompletion()).contains("英语阅读");
+        assertThat(completed.appointments().get(0).checkInAt()).isNotNull();
+        assertThat(completed.appointments().get(0).checkOutAt()).isNotNull();
+
+        assertThatThrownBy(() -> lessonService.complete(
+                tutorAuth.user().id(), appointment.id(),
+                new Requests.CompleteLesson("重复提交", null, null, null, null, null, null)
+        )).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("请先完成开始打卡");
+    }
+}
+
