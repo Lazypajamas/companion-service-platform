@@ -90,6 +90,14 @@ npm run dev
 | 家长 | `parent_demo` | `Parent123!` |
 | 陪伴师 | `tutor_demo` | `Tutor123!` |
 
+丰富演示数据还提供以下账号：
+
+- 家长：`parent_lin`、`parent_wang`、`parent_chen`，密码均为 `Parent123!`。
+- 已认证陪伴师：`tutor_math`、`tutor_english`、`tutor_primary`，密码均为 `Tutor123!`。
+- 待审核陪伴师：`tutor_pending`，密码为 `Tutor123!`。
+
+演示库包含 10 个用户、5 个孩子、5 个陪伴师、11 个服务订单，并覆盖待审核、招募中、待家长选择、服务中、已完成、已取消和取消审核等状态。
+
 生产环境应设置 `APP_SEED_DEMO=false`，并更换管理员密码与 JWT 密钥。
 
 ## 测试

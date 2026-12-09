@@ -10,6 +10,12 @@
 | 陪伴师 | `tutor_demo` | `Tutor123!` |
 | 管理员 | `admin` | `Admin123!` |
 
+如需展示不同家庭和候选人的对比，可另外使用：
+
+- 家长：`parent_lin / Parent123!`、`parent_wang / Parent123!`、`parent_chen / Parent123!`
+- 陪伴师：`tutor_math / Tutor123!`、`tutor_english / Tutor123!`、`tutor_primary / Tutor123!`
+- 待审核陪伴师：`tutor_pending / Tutor123!`
+
 所有中文页面均使用 UTF-8。开始前刷新页面，避免浏览器保留旧页面状态。
 
 ## 完整流程
