@@ -89,6 +89,9 @@ onMounted(load)
       <div class="card"><span class="soft-label">全部订单</span><div class="value">{{ dashboard.totalOrders }}</div></div>
       <div class="card"><span class="soft-label">招募中</span><div class="value">{{ dashboard.recruitingOrders }}</div></div>
       <div class="card"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div></div>
+      <div class="card"><span class="soft-label">待审核陪伴师</span><div class="value">{{ dashboard.pendingTutors }}</div></div>
+      <div class="card"><span class="soft-label">待处理取消</span><div class="value">{{ cancelReviews.length }}</div></div>
+      <div class="card"><span class="soft-label">累计完成服务</span><div class="value">{{ dashboard.completedSessions }}</div></div>
     </section>
 
     <el-tabs v-model="tab" class="admin-tabs">
