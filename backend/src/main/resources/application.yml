@@ -1,5 +1,10 @@
 server:
   port: ${SERVER_PORT:8080}
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
 
 spring:
   application:
@@ -13,6 +18,9 @@ spring:
     init:
       mode: always
       encoding: UTF-8
+  web:
+    resources:
+      charset: UTF-8
   jackson:
     time-zone: Asia/Shanghai
     default-property-inclusion: non_null

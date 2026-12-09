@@ -1,7 +1,11 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
-export const api = axios.create({ baseURL: '/api', timeout: 15000 })
+export const api = axios.create({
+  baseURL: '/api',
+  timeout: 15000,
+  headers: { 'Content-Type': 'application/json;charset=UTF-8' }
+})
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('companion_token')
