@@ -83,7 +83,8 @@ CREATE TABLE IF NOT EXISTS lesson_appointment (
     parent_feedback VARCHAR(1500),
     cancellation_reason VARCHAR(500),
     admin_resolution VARCHAR(500),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (order_id, start_at, end_at)
 );
 
 CREATE TABLE IF NOT EXISTS growth_plan (

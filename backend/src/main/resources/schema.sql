@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS lesson_appointment (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_lesson_order FOREIGN KEY (order_id) REFERENCES companion_order(id),
     CONSTRAINT fk_lesson_tutor FOREIGN KEY (tutor_id) REFERENCES tutor_profile(id),
+    UNIQUE KEY uk_lesson_order_time (order_id, start_at, end_at),
     KEY idx_lesson_order_time (order_id, start_at)
 );
 

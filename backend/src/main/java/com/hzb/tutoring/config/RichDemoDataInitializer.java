@@ -463,6 +463,8 @@ public class RichDemoDataInitializer implements ApplicationRunner {
             String problems,
             String nextPlan
     ) {
+        start = start.withSecond(0).withNano(0);
+        end = end.withSecond(0).withNano(0);
         LessonAppointment appointment = appointmentMapper.selectOne(new LambdaQueryWrapper<LessonAppointment>()
                 .eq(LessonAppointment::getOrderId, order.getId())
                 .eq(LessonAppointment::getStartAt, start)
