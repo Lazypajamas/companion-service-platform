@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
+import { api, formatClock, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Appointment, OrderDetail } from '../types'
 
 const route = useRoute()
@@ -150,7 +150,9 @@ onMounted(load)
               <span>结束：{{ formatDate(appointment.checkOutAt) }}</span>
             </div>
             <div class="actions">
-              <el-button v-if="appointment.status === 'SCHEDULED'" type="primary" @click="checkIn(appointment)">19:00 开始打卡</el-button>
+              <el-button v-if="appointment.status === 'SCHEDULED'" type="primary" @click="checkIn(appointment)">
+                {{ formatClock(appointment.startAt) }} 计划 · 开始打卡
+              </el-button>
               <el-button v-if="appointment.status === 'IN_PROGRESS'" type="success" @click="openComplete(appointment)">结束打卡并提交反馈</el-button>
             </div>
             <div v-if="appointment.report" class="submitted-report">

@@ -72,3 +72,10 @@ export function formatDate(value?: string) {
   })
 }
 
+export function formatClock(value?: string) {
+  if (!value) return '—'
+  return new Date(value).toLocaleTimeString('zh-CN', {
+    hour: '2-digit', minute: '2-digit', hour12: false
+  })
+}
+
