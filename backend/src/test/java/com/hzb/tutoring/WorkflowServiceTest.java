@@ -54,6 +54,19 @@ class WorkflowServiceTest {
         ));
         ViewModels.TutorProfile tutorProfile = profileService.tutorProfileByUser(tutorAuth.user().id());
         profileService.reviewTutor(tutorProfile.id(), new Requests.ReviewTutor(Enums.ApprovalStatus.APPROVED, "通过"));
+        ViewModels.TutorProfile editedProfile = profileService.saveTutorProfile(
+                tutorAuth.user().id(),
+                new Requests.TutorProfile(
+                        "测试大学 · 英语专业",
+                        "有耐心，擅长英语阅读、作业陪伴和小学数学启蒙。",
+                        List.of(
+                                new Requests.Capability(Enums.ServiceType.COMPANION, null, Enums.GradeBand.JUNIOR, Enums.LessonMode.OFFLINE),
+                                new Requests.Capability(Enums.ServiceType.SUBJECT, "英语", Enums.GradeBand.JUNIOR, Enums.LessonMode.OFFLINE),
+                                new Requests.Capability(Enums.ServiceType.SUBJECT, "数学", Enums.GradeBand.PRIMARY, Enums.LessonMode.OFFLINE)
+                        )
+                )
+        );
+        assertThat(editedProfile.approvalStatus()).isEqualTo(Enums.ApprovalStatus.APPROVED);
 
         ViewModels.OrderDetail created = orderService.create(parentAuth.user().id(), new Requests.CreateOrder(
                 child.id(), Enums.ServiceType.SUBJECT, "英语", Enums.GradeBand.JUNIOR,

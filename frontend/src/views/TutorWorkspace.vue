@@ -25,6 +25,9 @@ const profileForm = reactive({
   capabilities: [] as Capability[]
 })
 const filteredServices = computed(() => activeOrders.value.filter((order) => order.status === serviceFilter.value))
+const saveButtonText = computed(() =>
+  profile.value?.approvalStatus === 'APPROVED' ? '保存资料' : '保存并提交审核'
+)
 
 async function load() {
   loading.value = true
@@ -80,8 +83,8 @@ async function saveProfile() {
   }
   saving.value = true
   try {
-    await api.put('/tutor/profile', profileForm)
-    ElMessage.success('资料已提交，等待管理员审核')
+    const saved = await api.put<any, TutorProfile>('/tutor/profile', profileForm)
+    ElMessage.success(saved.approvalStatus === 'APPROVED' ? '个人资料已保存' : '资料已提交，等待管理员审核')
     await load()
   } finally {
     saving.value = false
@@ -194,7 +197,7 @@ onMounted(load)
               <el-button text type="danger" @click="profileForm.capabilities.splice(index, 1)">删除</el-button>
             </div>
           </div>
-          <el-button type="primary" :loading="saving" @click="saveProfile">保存并提交审核</el-button>
+          <el-button type="primary" :loading="saving" @click="saveProfile">{{ saveButtonText }}</el-button>
         </section>
       </el-tab-pane>
     </el-tabs>

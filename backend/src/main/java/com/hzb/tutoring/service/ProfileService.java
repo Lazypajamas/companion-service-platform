@@ -97,11 +97,9 @@ public class ProfileService {
     @Transactional
     public ViewModels.TutorProfile saveTutorProfile(Long userId, Requests.TutorProfile request) {
         TutorProfile profile = requireTutorByUser(userId);
-        boolean changed = profile.getApprovalStatus() == Enums.ApprovalStatus.APPROVED
-                || profile.getApprovalStatus() == Enums.ApprovalStatus.REJECTED;
         profile.setEducation(request.education().trim());
         profile.setBio(request.bio().trim());
-        if (changed) {
+        if (profile.getApprovalStatus() == Enums.ApprovalStatus.REJECTED) {
             profile.setApprovalStatus(Enums.ApprovalStatus.PENDING);
             profile.setApprovedAt(null);
             profile.setReviewNote(null);
