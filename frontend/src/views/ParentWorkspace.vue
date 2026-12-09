@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Child, Dashboard, GradeBand, OrderSummary, ServiceType } from '../types'
@@ -12,6 +12,7 @@ const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOr
 const children = ref<Child[]>([])
 const orders = ref<OrderSummary[]>([])
 const childDialog = ref(false)
+const editingChildId = ref<number | null>(null)
 const orderDialog = ref(false)
 const saving = ref(false)
 
@@ -44,24 +45,55 @@ async function load() {
   }
 }
 
-async function createChild() {
+function openCreateChild() {
+  editingChildId.value = null
+  Object.assign(childForm, { name: '', gradeBand: 'JUNIOR', notes: '' })
+  childDialog.value = true
+}
+
+function openEditChild(child: Child) {
+  editingChildId.value = child.id
+  Object.assign(childForm, {
+    name: child.name,
+    gradeBand: child.gradeBand,
+    notes: child.notes || ''
+  })
+  childDialog.value = true
+}
+
+async function saveChild() {
   if (!childForm.name.trim()) return ElMessage.warning('请填写孩子的称呼')
   saving.value = true
   try {
-    await api.post('/parent/children', childForm)
-    ElMessage.success('孩子档案已创建')
+    if (editingChildId.value) {
+      await api.put(`/parent/children/${editingChildId.value}`, childForm)
+      ElMessage.success('孩子档案已更新')
+    } else {
+      await api.post('/parent/children', childForm)
+      ElMessage.success('孩子档案已创建')
+    }
     childDialog.value = false
-    Object.assign(childForm, { name: '', gradeBand: 'JUNIOR', notes: '' })
     await load()
   } finally {
     saving.value = false
   }
 }
 
+async function removeChild(child: Child) {
+  await ElMessageBox.confirm(
+    `确认删除“${child.name}”的孩子档案吗？已有服务订单的档案不能删除。`,
+    '删除孩子档案',
+    { type: 'warning' }
+  )
+  await api.delete(`/parent/children/${child.id}`)
+  ElMessage.success('孩子档案已删除')
+  await load()
+}
+
 function openOrderDialog() {
   if (!children.value.length) {
     ElMessage.warning('请先创建孩子档案')
-    childDialog.value = true
+    openCreateChild()
     return
   }
   orderForm.childId = children.value[0].id
@@ -125,12 +157,19 @@ onMounted(load)
     <section class="card children-card">
       <div class="section-head">
         <h2>孩子档案</h2>
-        <el-button :icon="Plus" @click="childDialog = true">添加孩子</el-button>
+        <el-button :icon="Plus" @click="openCreateChild">添加孩子</el-button>
       </div>
       <div v-if="children.length" class="children">
         <div v-for="child in children" :key="child.id" class="child-item">
           <div class="avatar">{{ child.name.slice(0, 1) }}</div>
-          <div><strong>{{ child.name }}</strong><p>{{ gradeText[child.gradeBand] }} · {{ child.notes || '暂未填写成长备注' }}</p></div>
+          <div class="child-copy">
+            <strong>{{ child.name }}</strong>
+            <p>{{ gradeText[child.gradeBand] }} · {{ child.notes || '暂未填写成长备注' }}</p>
+          </div>
+          <div class="child-actions">
+            <el-button text type="primary" @click="openEditChild(child)">编辑</el-button>
+            <el-button text type="danger" @click="removeChild(child)">删除</el-button>
+          </div>
         </div>
       </div>
       <div v-else class="empty">先建立孩子档案，再提交陪读或补课需求。</div>
@@ -158,7 +197,7 @@ onMounted(load)
       <div v-else class="card empty">还没有服务订单。</div>
     </section>
 
-    <el-dialog v-model="childDialog" title="添加孩子档案" width="500px">
+    <el-dialog v-model="childDialog" :title="editingChildId ? '编辑孩子档案' : '添加孩子档案'" width="500px">
       <el-form label-position="top">
         <el-form-item label="孩子的称呼"><el-input v-model="childForm.name" placeholder="例如：小宇" /></el-form-item>
         <el-form-item label="年级">
@@ -168,7 +207,7 @@ onMounted(load)
         </el-form-item>
         <el-form-item label="成长备注"><el-input v-model="childForm.notes" type="textarea" :rows="3" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="childDialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="createChild">保存</el-button></template>
+      <template #footer><el-button @click="childDialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="saveChild">保存</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="orderDialog" title="发布陪伴需求" width="720px">
@@ -212,6 +251,8 @@ onMounted(load)
 .child-item { display: flex; gap: 13px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: #fbfdfb; }
 .avatar { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #e2efd8; color: var(--brand-dark); font-weight: 800; }
 .child-item p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.child-copy { min-width: 0; flex: 1; }
+.child-actions { display: flex; align-items: center; flex: 0 0 auto; }
 .orders-section { margin-top: 18px; }
 .order-list { display: grid; gap: 12px; }
 .order-card { cursor: pointer; }
