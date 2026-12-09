@@ -20,6 +20,8 @@ public class LessonAppointment {
     private LocalDateTime checkInAt;
     private LocalDateTime checkOutAt;
     private String parentFeedback;
+    private String cancellationReason;
+    private String adminResolution;
     private LocalDateTime createdAt;
 }
 

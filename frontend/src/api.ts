@@ -46,6 +46,7 @@ export const statusText: Record<string, string> = {
   REJECTED_BY_PARENT: '家长未选择',
   SCHEDULED: '待打卡',
   IN_PROGRESS: '服务中',
+  CANCEL_REVIEW: '取消待审核',
   MISSED: '未完成',
   PENDING: '待审核',
   APPROVED: '已通过',

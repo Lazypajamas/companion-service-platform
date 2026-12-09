@@ -58,6 +58,25 @@ async function addAppointment() {
   }
 }
 
+async function resolveCancellation(appointmentId: number, action: 'CANCEL' | 'MARK_MISSED') {
+  const note = action === 'CANCEL' ? '同意取消，本次不计次' : '按缺席处理，本次计入服务次数'
+  await ElMessageBox.confirm(note + '。确认继续吗？', '处理取消申请', { type: 'warning' })
+  await api.post(`/admin/appointments/${appointmentId}/resolve-cancel`, { action, note })
+  ElMessage.success('取消申请已处理')
+  await load()
+}
+
+async function cancelOrder() {
+  const result = await ElMessageBox.prompt('请填写取消该服务订单的原因。', '取消服务订单', {
+    confirmButtonText: '确认取消',
+    cancelButtonText: '返回',
+    inputValidator: (value) => Boolean(value?.trim()) || '请填写取消原因'
+  })
+  await api.post(`/admin/orders/${route.params.id}/cancel`, { reason: result.value })
+  ElMessage.success('订单已取消')
+  await load()
+}
+
 function applicationTag(status: string) {
   if (status === 'SELECTED') return 'success'
   if (status === 'SHORTLISTED') return 'warning'
@@ -86,6 +105,12 @@ onMounted(load)
         <el-button v-if="detail.summary.status === 'SUBMITTED'" type="primary" @click="publish">审核并发布</el-button>
         <el-button v-if="detail.summary.status === 'RECRUITING'" type="primary" @click="shortlist">提交候选人</el-button>
         <el-button v-if="detail.summary.status === 'ACTIVE'" type="primary" @click="scheduleDialog = true">安排服务时间</el-button>
+        <el-button
+          v-if="!['COMPLETED', 'CANCELLED'].includes(detail.summary.status)"
+          type="danger"
+          plain
+          @click="cancelOrder"
+        >取消订单</el-button>
       </div>
 
       <div class="detail-grid section-gap">
@@ -138,6 +163,11 @@ onMounted(load)
               <el-tag>{{ statusText[appointment.status] }}</el-tag>
             </div>
             <div class="time-row"><span>开始打卡：{{ formatDate(appointment.checkInAt) }}</span><span>结束打卡：{{ formatDate(appointment.checkOutAt) }}</span></div>
+            <div v-if="appointment.cancellationReason" class="cancel-info"><b>取消原因：</b>{{ appointment.cancellationReason }}</div>
+            <div v-if="appointment.status === 'CANCEL_REVIEW'" class="cancel-actions">
+              <el-button type="danger" plain @click="resolveCancellation(appointment.id, 'MARK_MISSED')">按缺席扣次</el-button>
+              <el-button type="primary" @click="resolveCancellation(appointment.id, 'CANCEL')">同意取消</el-button>
+            </div>
             <div v-if="appointment.report" class="report-summary"><b>成长记录</b><p>{{ appointment.report.studyCompletion }}</p></div>
           </article>
         </div>
@@ -175,6 +205,8 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .appointment-list { display: grid; gap: 10px; }
 .report-summary { margin-top: 12px; background: #f5f9f5; padding: 12px; border-radius: 10px; }
 .report-summary p { color: var(--muted); margin: 5px 0 0; }
+.cancel-info { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #925c26; }
+.cancel-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 @media (max-width: 700px) { .action-bar { align-items: flex-start; flex-direction: column; } }
 </style>
 

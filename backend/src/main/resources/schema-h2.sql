@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS lesson_appointment (
     check_in_at TIMESTAMP,
     check_out_at TIMESTAMP,
     parent_feedback VARCHAR(1500),
+    cancellation_reason VARCHAR(500),
+    admin_resolution VARCHAR(500),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

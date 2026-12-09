@@ -22,6 +22,7 @@ public class LessonService {
     private final GrowthReportMapper reportMapper;
     private final TutorProfileMapper tutorMapper;
     private final AppUserMapper userMapper;
+    private final OrderEventMapper eventMapper;
     private final ProfileService profileService;
     private final NotificationService notificationService;
 
@@ -32,6 +33,7 @@ public class LessonService {
             GrowthReportMapper reportMapper,
             TutorProfileMapper tutorMapper,
             AppUserMapper userMapper,
+            OrderEventMapper eventMapper,
             ProfileService profileService,
             NotificationService notificationService
     ) {
@@ -41,6 +43,7 @@ public class LessonService {
         this.reportMapper = reportMapper;
         this.tutorMapper = tutorMapper;
         this.userMapper = userMapper;
+        this.eventMapper = eventMapper;
         this.profileService = profileService;
         this.notificationService = notificationService;
     }
@@ -94,11 +97,18 @@ public class LessonService {
         if (appointment.getStatus() != Enums.AppointmentStatus.SCHEDULED) {
             throw BusinessException.conflict("当前服务不能开始打卡");
         }
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isBefore(appointment.getStartAt().minusMinutes(30))) {
+            throw BusinessException.conflict("尚未到打卡时间，最早可在计划开始前 30 分钟打卡");
+        }
+        if (now.isAfter(appointment.getEndAt().plusMinutes(30))) {
+            throw BusinessException.conflict("服务已超时，请等待管理员处理");
+        }
         int updated = appointmentMapper.update(null, new LambdaUpdateWrapper<LessonAppointment>()
                 .eq(LessonAppointment::getId, appointmentId)
                 .eq(LessonAppointment::getStatus, Enums.AppointmentStatus.SCHEDULED)
                 .set(LessonAppointment::getStatus, Enums.AppointmentStatus.IN_PROGRESS)
-                .set(LessonAppointment::getCheckInAt, LocalDateTime.now()));
+                .set(LessonAppointment::getCheckInAt, now));
         if (updated == 0) throw BusinessException.conflict("打卡状态已发生变化，请刷新");
         appointment = appointmentMapper.selectById(appointmentId);
         CompanionOrder order = requireOrder(appointment.getOrderId());
@@ -152,6 +162,100 @@ public class LessonService {
                     "陪伴师已完成订单 #" + order.getId() + " 的一次服务。", "ORDER", order.getId());
         }
         return view(appointmentMapper.selectById(appointmentId));
+    }
+
+    @Transactional
+    public ViewModels.Appointment requestCancellation(
+            Long userId,
+            Enums.Role actorRole,
+            Long appointmentId,
+            Requests.Cancellation request
+    ) {
+        LessonAppointment appointment = appointmentMapper.selectById(appointmentId);
+        if (appointment == null) throw BusinessException.notFound("服务记录不存在");
+        CompanionOrder order = requireOrder(appointment.getOrderId());
+        if (actorRole == Enums.Role.PARENT && !order.getParentId().equals(userId)) {
+            throw BusinessException.notFound("服务记录不存在");
+        }
+        if (actorRole == Enums.Role.TUTOR) {
+            TutorProfile tutor = profileService.requireTutorByUser(userId);
+            if (!appointment.getTutorId().equals(tutor.getId())) {
+                throw BusinessException.notFound("服务记录不存在");
+            }
+        }
+        if (actorRole != Enums.Role.PARENT && actorRole != Enums.Role.TUTOR) {
+            throw BusinessException.forbidden("当前角色不能申请取消服务");
+        }
+        if (appointment.getStatus() != Enums.AppointmentStatus.SCHEDULED) {
+            throw BusinessException.conflict("当前服务状态不能申请取消");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean requiresReview = now.isAfter(appointment.getStartAt().minusHours(24));
+        appointment.setCancellationReason(request.reason().trim());
+        appointment.setStatus(requiresReview
+                ? Enums.AppointmentStatus.CANCEL_REVIEW
+                : Enums.AppointmentStatus.CANCELLED);
+        appointmentMapper.updateById(appointment);
+        event(order.getId(), userId, requiresReview ? "REQUEST_CANCEL_REVIEW" : "CANCEL_APPOINTMENT",
+                request.reason().trim());
+
+        String actorName = userMapper.selectById(userId).getDisplayName();
+        if (requiresReview) {
+            notificationService.send(order.getParentId(), "取消申请待审核",
+                    actorName + " 申请取消订单 #" + order.getId() + " 的一次服务，等待管理员处理。",
+                    "ORDER", order.getId());
+            TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
+            if (tutor != null) {
+                notificationService.send(tutor.getUserId(), "取消申请待审核",
+                        actorName + " 申请取消订单 #" + order.getId() + " 的一次服务。", "ORDER", order.getId());
+            }
+            notifyAdmins("临期取消待处理", "订单 #" + order.getId()
+                    + " 有距离服务开始不足 24 小时的取消申请。", order.getId());
+        } else {
+            notifyCounterpart(order, userId, "服务已取消",
+                    actorName + " 取消了订单 #" + order.getId() + " 的一次服务。");
+        }
+        return view(appointment);
+    }
+
+    @Transactional
+    public ViewModels.Appointment resolveCancellation(
+            Long adminId,
+            Long appointmentId,
+            Requests.ResolveCancellation request
+    ) {
+        LessonAppointment appointment = appointmentMapper.selectById(appointmentId);
+        if (appointment == null) throw BusinessException.notFound("服务记录不存在");
+        if (appointment.getStatus() != Enums.AppointmentStatus.CANCEL_REVIEW) {
+            throw BusinessException.conflict("该服务没有待处理的取消申请");
+        }
+        CompanionOrder order = requireOrder(appointment.getOrderId());
+        if ("CANCEL".equals(request.action())) {
+            appointment.setStatus(Enums.AppointmentStatus.CANCELLED);
+        } else if ("MARK_MISSED".equals(request.action())) {
+            appointment.setStatus(Enums.AppointmentStatus.MISSED);
+            order.setCompletedSessions(order.getCompletedSessions() + 1);
+            if (order.getCompletedSessions() >= order.getTotalSessions()) {
+                order.setStatus(Enums.OrderStatus.COMPLETED);
+            }
+            order.setUpdatedAt(LocalDateTime.now());
+            orderMapper.updateById(order);
+        } else {
+            throw BusinessException.badRequest("管理员处理动作只能是 CANCEL 或 MARK_MISSED");
+        }
+        appointment.setAdminResolution(request.note() == null ? "" : request.note().trim());
+        appointmentMapper.updateById(appointment);
+        event(order.getId(), adminId,
+                "CANCEL".equals(request.action()) ? "ADMIN_APPROVE_CANCEL" : "ADMIN_MARK_MISSED",
+                appointment.getAdminResolution());
+        notificationService.send(order.getParentId(), "取消申请已处理",
+                "订单 #" + order.getId() + " 的取消申请已由管理员处理。", "ORDER", order.getId());
+        TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
+        if (tutor != null) {
+            notificationService.send(tutor.getUserId(), "取消申请已处理",
+                    "订单 #" + order.getId() + " 的取消申请已由管理员处理。", "ORDER", order.getId());
+        }
+        return view(appointment);
     }
 
     @Transactional
@@ -223,9 +327,36 @@ public class LessonService {
                 appointment.getId(), appointment.getOrderId(), appointment.getTutorId(),
                 tutorUser == null ? "陪伴师" : tutorUser.getDisplayName(),
                 appointment.getStartAt(), appointment.getEndAt(), appointment.getStatus(),
-                appointment.getCheckInAt(), appointment.getCheckOutAt(),
-                appointment.getParentFeedback(), report
+                appointment.getCheckInAt(), appointment.getCheckOutAt(), appointment.getParentFeedback(),
+                appointment.getCancellationReason(), appointment.getAdminResolution(), report
         );
+    }
+
+    private void event(Long orderId, Long actorId, String action, String note) {
+        OrderEvent event = new OrderEvent();
+        event.setOrderId(orderId);
+        event.setActorId(actorId);
+        event.setAction(action);
+        event.setNote(note);
+        event.setCreatedAt(LocalDateTime.now());
+        eventMapper.insert(event);
+    }
+
+    private void notifyAdmins(String title, String content, Long orderId) {
+        for (AppUser admin : userMapper.selectList(new LambdaQueryWrapper<AppUser>()
+                .eq(AppUser::getRole, Enums.Role.ADMIN))) {
+            notificationService.send(admin.getId(), title, content, "ORDER", orderId);
+        }
+    }
+
+    private void notifyCounterpart(CompanionOrder order, Long actorId, String title, String content) {
+        if (!order.getParentId().equals(actorId)) {
+            notificationService.send(order.getParentId(), title, content, "ORDER", order.getId());
+        }
+        TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
+        if (tutor != null && !tutor.getUserId().equals(actorId)) {
+            notificationService.send(tutor.getUserId(), title, content, "ORDER", order.getId());
+        }
     }
 }
 

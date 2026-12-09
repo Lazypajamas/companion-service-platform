@@ -5,7 +5,7 @@ export type LessonMode = 'ONLINE' | 'OFFLINE'
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export type OrderStatus = 'SUBMITTED' | 'RECRUITING' | 'PARENT_SELECTING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
 export type ApplicationStatus = 'APPLIED' | 'SHORTLISTED' | 'NOT_SHORTLISTED' | 'SELECTED' | 'REJECTED_BY_PARENT'
-export type AppointmentStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'MISSED'
+export type AppointmentStatus = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCEL_REVIEW' | 'CANCELLED' | 'MISSED'
 
 export interface User { id: number; username: string; displayName: string; role: Role }
 export interface Auth { token: string; user: User }
@@ -52,6 +52,8 @@ export interface Appointment {
   checkInAt?: string
   checkOutAt?: string
   parentFeedback?: string
+  cancellationReason?: string
+  adminResolution?: string
   report?: GrowthReport
 }
 export interface OrderSummary {

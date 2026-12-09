@@ -75,6 +75,30 @@ class WorkflowServiceTest {
         orderService.selectTutor(parentAuth.user().id(), created.summary().id(),
                 new Requests.SelectTutor(applicationId));
 
+        LocalDateTime farStart = LocalDateTime.now().plusDays(2);
+        ViewModels.Appointment farAppointment = lessonService.createAppointment(
+                admin.getId(), created.summary().id(),
+                new Requests.Appointment(farStart, farStart.plusHours(1))
+        );
+        ViewModels.Appointment cancelled = lessonService.requestCancellation(
+                parentAuth.user().id(), Enums.Role.PARENT, farAppointment.id(),
+                new Requests.Cancellation("临时有事")
+        );
+        assertThat(cancelled.status()).isEqualTo(Enums.AppointmentStatus.CANCELLED);
+
+        LocalDateTime nearStart = LocalDateTime.now().plusHours(12);
+        ViewModels.Appointment nearAppointment = lessonService.createAppointment(
+                admin.getId(), created.summary().id(),
+                new Requests.Appointment(nearStart, nearStart.plusHours(1))
+        );
+        ViewModels.Appointment review = lessonService.requestCancellation(
+                parentAuth.user().id(), Enums.Role.PARENT, nearAppointment.id(),
+                new Requests.Cancellation("临期生病")
+        );
+        assertThat(review.status()).isEqualTo(Enums.AppointmentStatus.CANCEL_REVIEW);
+        lessonService.resolveCancellation(admin.getId(), nearAppointment.id(),
+                new Requests.ResolveCancellation("CANCEL", "确认临期取消，不扣次"));
+
         LocalDateTime start = LocalDateTime.now().minusMinutes(10);
         ViewModels.Appointment appointment = lessonService.createAppointment(
                 admin.getId(), created.summary().id(),

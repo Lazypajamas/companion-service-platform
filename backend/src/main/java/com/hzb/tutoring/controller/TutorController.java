@@ -112,5 +112,14 @@ public class TutorController {
     ) {
         return ApiResponse.ok(lessonService.complete(user.id(), id, request));
     }
+
+    @PostMapping("/appointments/{id}/cancel")
+    public ApiResponse<ViewModels.Appointment> cancel(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody Requests.Cancellation request
+    ) {
+        return ApiResponse.ok(lessonService.requestCancellation(user.id(), Enums.Role.TUTOR, id, request));
+    }
 }
 

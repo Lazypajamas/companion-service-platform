@@ -106,7 +106,8 @@ public class OrderService {
         TutorProfile tutor = profileService.requireTutorByUser(userId);
         return orderMapper.selectList(new LambdaQueryWrapper<CompanionOrder>()
                         .eq(CompanionOrder::getTutorId, tutor.getId())
-                        .in(CompanionOrder::getStatus, Enums.OrderStatus.ACTIVE, Enums.OrderStatus.COMPLETED)
+                        .in(CompanionOrder::getStatus,
+                                Enums.OrderStatus.ACTIVE, Enums.OrderStatus.COMPLETED, Enums.OrderStatus.CANCELLED)
                         .orderByDesc(CompanionOrder::getSelectedAt))
                 .stream().map(this::summary).toList();
     }
@@ -327,6 +328,42 @@ public class OrderService {
         return orderMapper.selectList(query).stream().map(this::summary).toList();
     }
 
+    @Transactional
+    public void cancelOrder(
+            Long userId,
+            Enums.Role actorRole,
+            Long orderId,
+            Requests.CancelOrder request
+    ) {
+        CompanionOrder order = requireOrder(orderId);
+        if (actorRole == Enums.Role.PARENT) {
+            if (!order.getParentId().equals(userId)) throw BusinessException.notFound("订单不存在");
+            if (order.getStatus() == Enums.OrderStatus.ACTIVE || order.getStatus() == Enums.OrderStatus.COMPLETED) {
+                throw BusinessException.conflict("已开始服务的订单请按服务记录申请取消");
+            }
+        } else if (actorRole == Enums.Role.ADMIN) {
+            if (order.getStatus() == Enums.OrderStatus.COMPLETED || order.getStatus() == Enums.OrderStatus.CANCELLED) {
+                throw BusinessException.conflict("当前订单不能取消");
+            }
+        } else {
+            throw BusinessException.forbidden("当前角色不能取消订单");
+        }
+        order.setStatus(Enums.OrderStatus.CANCELLED);
+        order.setReviewNote(request.reason().trim());
+        order.setUpdatedAt(LocalDateTime.now());
+        orderMapper.updateById(order);
+        event(orderId, userId, "CANCEL_ORDER", request.reason().trim());
+        notificationService.send(order.getParentId(), "服务订单已取消",
+                "订单 #" + orderId + " 已取消。原因：" + request.reason().trim(), "ORDER", orderId);
+        if (order.getTutorId() != null) {
+            TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
+            if (tutor != null) {
+                notificationService.send(tutor.getUserId(), "服务订单已取消",
+                        "订单 #" + orderId + " 已取消。原因：" + request.reason().trim(), "ORDER", orderId);
+            }
+        }
+    }
+
     public List<ViewModels.User> admins() {
         return userMapper.selectList(new LambdaQueryWrapper<AppUser>().eq(AppUser::getRole, Enums.Role.ADMIN))
                 .stream().map(u -> new ViewModels.User(u.getId(), u.getUsername(), u.getDisplayName(), u.getRole())).toList();
@@ -392,7 +429,8 @@ public class OrderService {
                 appointment.getId(), appointment.getOrderId(), appointment.getTutorId(),
                 tutorName(appointment.getTutorId()), appointment.getStartAt(), appointment.getEndAt(),
                 appointment.getStatus(), appointment.getCheckInAt(), appointment.getCheckOutAt(),
-                appointment.getParentFeedback(), report
+                appointment.getParentFeedback(), appointment.getCancellationReason(),
+                appointment.getAdminResolution(), report
         );
     }
 

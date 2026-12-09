@@ -82,6 +82,19 @@ public final class Requests {
 
     public record ParentFeedback(@NotBlank @Size(max = 1500) String feedback) {}
 
+    public record Cancellation(
+            @NotBlank @Size(max = 500) String reason
+    ) {}
+
+    public record ResolveCancellation(
+            @NotBlank String action,
+            @Size(max = 500) String note
+    ) {}
+
+    public record CancelOrder(
+            @NotBlank @Size(max = 500) String reason
+    ) {}
+
     public record ReviewTutor(
             @NotNull Enums.ApprovalStatus status,
             @Size(max = 500) String note

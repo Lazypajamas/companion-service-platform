@@ -22,7 +22,7 @@ public final class ViewModels {
     public record Appointment(Long id, Long orderId, Long tutorId, String tutorName,
                               LocalDateTime startAt, LocalDateTime endAt, Enums.AppointmentStatus status,
                               LocalDateTime checkInAt, LocalDateTime checkOutAt, String parentFeedback,
-                              GrowthReport report) {}
+                              String cancellationReason, String adminResolution, GrowthReport report) {}
     public record OrderSummary(Long id, String childName, String parentName, String tutorName,
                                Enums.ServiceType serviceType, String subject, Enums.GradeBand gradeBand,
                                Enums.LessonMode lessonMode, Enums.OrderStatus status,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -8,6 +8,7 @@ import type { Application, Capability, Dashboard, GradeBand, LessonMode, OrderSu
 
 const router = useRouter()
 const tab = ref('market')
+const serviceFilter = ref<'ACTIVE' | 'COMPLETED' | 'CANCELLED'>('ACTIVE')
 const loading = ref(true)
 const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOrders: 0, completedSessions: 0, pendingTutors: 0 })
 const profile = ref<TutorProfile>()
@@ -23,6 +24,7 @@ const profileForm = reactive({
   bio: '',
   capabilities: [] as Capability[]
 })
+const filteredServices = computed(() => activeOrders.value.filter((order) => order.status === serviceFilter.value))
 
 async function load() {
   loading.value = true
@@ -154,8 +156,15 @@ onMounted(load)
       </el-tab-pane>
 
       <el-tab-pane label="我的服务" name="services">
-        <div v-if="activeOrders.length" class="order-grid">
-          <article v-for="order in activeOrders" :key="order.id" class="order-card" @click="router.push(`/tutor/orders/${order.id}`)">
+        <div class="service-tabs">
+          <el-radio-group v-model="serviceFilter">
+            <el-radio-button value="ACTIVE">服务计划 {{ activeOrders.filter(o => o.status === 'ACTIVE').length }}</el-radio-button>
+            <el-radio-button value="COMPLETED">已完成 {{ activeOrders.filter(o => o.status === 'COMPLETED').length }}</el-radio-button>
+            <el-radio-button value="CANCELLED">已取消 {{ activeOrders.filter(o => o.status === 'CANCELLED').length }}</el-radio-button>
+          </el-radio-group>
+        </div>
+        <div v-if="filteredServices.length" class="order-grid">
+          <article v-for="order in filteredServices" :key="order.id" class="order-card" @click="router.push(`/tutor/orders/${order.id}`)">
             <div class="order-top"><span class="soft-label">订单 #{{ order.id }}</span><el-tag :type="tagType(order.status)">{{ statusText[order.status] }}</el-tag></div>
             <h3>{{ serviceText[order.serviceType] }}<template v-if="order.subject"> · {{ order.subject }}</template></h3>
             <div class="meta"><span>{{ order.childName }}</span><span>{{ gradeText[order.gradeBand] }}</span><span>{{ order.scheduleText }}</span></div>
@@ -218,6 +227,7 @@ onMounted(load)
 .capability-head { margin-top: 24px; }
 .capability-list { display: grid; gap: 10px; margin-bottom: 20px; }
 .capability-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 8px; }
+.service-tabs { margin-bottom: 16px; }
 @media (max-width: 760px) { .tutor-hero { flex-direction: column; } .application { align-items: flex-start; flex-direction: column; } .capability-row { grid-template-columns: 1fr 1fr; } }
 </style>
 

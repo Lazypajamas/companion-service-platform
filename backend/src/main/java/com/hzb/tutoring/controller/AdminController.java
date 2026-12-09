@@ -92,6 +92,16 @@ public class AdminController {
         return ApiResponse.ok();
     }
 
+    @PostMapping("/orders/{id}/cancel")
+    public ApiResponse<Void> cancelOrder(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody Requests.CancelOrder request
+    ) {
+        orderService.cancelOrder(user.id(), Enums.Role.ADMIN, id, request);
+        return ApiResponse.ok();
+    }
+
     @PostMapping("/orders/{id}/appointments")
     public ApiResponse<ViewModels.Appointment> createAppointment(
             @AuthenticationPrincipal AuthenticatedUser user,
@@ -99,6 +109,15 @@ public class AdminController {
             @Valid @RequestBody Requests.Appointment request
     ) {
         return ApiResponse.ok(lessonService.createAppointment(user.id(), id, request));
+    }
+
+    @PostMapping("/appointments/{id}/resolve-cancel")
+    public ApiResponse<ViewModels.Appointment> resolveCancellation(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody Requests.ResolveCancellation request
+    ) {
+        return ApiResponse.ok(lessonService.resolveCancellation(user.id(), id, request));
     }
 }
 

@@ -44,6 +44,17 @@ async function checkIn(appointment: Appointment) {
   await load()
 }
 
+async function requestCancel(appointment: Appointment) {
+  const result = await ElMessageBox.prompt('请填写取消原因。距离服务开始不足 24 小时时，管理员会进行审核。', '申请取消服务', {
+    confirmButtonText: '提交申请',
+    cancelButtonText: '返回',
+    inputValidator: (value) => Boolean(value?.trim()) || '请填写取消原因'
+  })
+  await api.post(`/tutor/appointments/${appointment.id}/cancel`, { reason: result.value })
+  ElMessage.success('取消申请已提交')
+  await load()
+}
+
 function openComplete(appointment: Appointment) {
   activeAppointment.value = appointment
   Object.assign(reportForm, {
@@ -153,7 +164,12 @@ onMounted(load)
               <el-button v-if="appointment.status === 'SCHEDULED'" type="primary" @click="checkIn(appointment)">
                 {{ formatClock(appointment.startAt) }} 计划 · 开始打卡
               </el-button>
+              <el-button v-if="appointment.status === 'SCHEDULED'" type="danger" plain @click="requestCancel(appointment)">申请取消</el-button>
               <el-button v-if="appointment.status === 'IN_PROGRESS'" type="success" @click="openComplete(appointment)">结束打卡并提交反馈</el-button>
+            </div>
+            <div v-if="appointment.cancellationReason" class="cancel-info">
+              <b>取消原因：</b>{{ appointment.cancellationReason }}
+              <template v-if="appointment.adminResolution"><br /><b>管理员处理：</b>{{ appointment.adminResolution }}</template>
             </div>
             <div v-if="appointment.report" class="submitted-report">
               <strong>成长记录已提交</strong>
@@ -202,6 +218,7 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .time-row { color: var(--muted); font-size: 13px; margin: 10px 0; }
 .actions { display: flex; gap: 8px; margin-top: 14px; }
 .submitted-report { margin-top: 14px; padding: 12px; border-radius: 12px; background: #f3f8f4; }
+.cancel-info { margin-top: 14px; padding: 11px 13px; border-radius: 10px; background: #fff7ed; color: #925c26; line-height: 1.7; }
 .submitted-report p { color: var(--muted); margin: 5px 0 0; }
 .report-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .report-form :deep(.el-form-item:first-child), .report-form :deep(.el-form-item:last-child) { grid-column: 1 / -1; }

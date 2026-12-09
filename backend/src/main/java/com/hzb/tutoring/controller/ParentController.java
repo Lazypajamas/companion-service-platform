@@ -103,6 +103,16 @@ public class ParentController {
         return ApiResponse.ok(orderService.selectTutor(user.id(), id, request));
     }
 
+    @PostMapping("/orders/{id}/cancel")
+    public ApiResponse<Void> cancelOrder(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody Requests.CancelOrder request
+    ) {
+        orderService.cancelOrder(user.id(), Enums.Role.PARENT, id, request);
+        return ApiResponse.ok();
+    }
+
     @PostMapping("/appointments/{id}/feedback")
     public ApiResponse<Void> feedback(
             @AuthenticationPrincipal AuthenticatedUser user,
@@ -111,6 +121,15 @@ public class ParentController {
     ) {
         lessonService.parentFeedback(user.id(), id, request);
         return ApiResponse.ok();
+    }
+
+    @PostMapping("/appointments/{id}/cancel")
+    public ApiResponse<ViewModels.Appointment> cancel(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody Requests.Cancellation request
+    ) {
+        return ApiResponse.ok(lessonService.requestCancellation(user.id(), Enums.Role.PARENT, id, request));
     }
 }
 
