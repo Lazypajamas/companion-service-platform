@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, formatDate, gradeText, serviceText, statusText } from '../api'
 import type { CancelReview, Dashboard, OrderSummary, StudentListItem, TutorProfile } from '../types'
 
 const router = useRouter()
-const tab = ref('orders')
-type DashboardSelection = 'ALL' | 'SUBMITTED' | 'RECRUITING' | 'ACTIVE' | 'COMPLETED' | 'TUTORS' | 'CANCEL'
-const dashboardSelection = ref<DashboardSelection>('ALL')
+const route = useRoute()
+const tab = ref('home')
+type DashboardSelection = 'HOME' | 'ALL' | 'SUBMITTED' | 'RECRUITING' | 'ACTIVE' | 'COMPLETED' | 'TUTORS' | 'CANCEL'
+const dashboardSelection = ref<DashboardSelection>('HOME')
 const orderFilter = ref<'ALL' | 'SUBMITTED' | 'RECRUITING' | 'ACTIVE' | 'COMPLETED'>('ALL')
 const loading = ref(true)
 const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOrders: 0, completedSessions: 0, pendingTutors: 0 })
@@ -86,17 +89,17 @@ async function resolveCancel(item: CancelReview, action: 'CANCEL' | 'MARK_MISSED
 function filterOrders(selection: 'ALL' | 'SUBMITTED' | 'RECRUITING' | 'ACTIVE' | 'COMPLETED') {
   dashboardSelection.value = selection
   orderFilter.value = selection
-  tab.value = 'orders'
+  selectTab('orders')
 }
 
 function openTutorQueue() {
   dashboardSelection.value = 'TUTORS'
-  tab.value = 'tutors'
+  selectTab('tutors')
 }
 
 function openCancelQueue() {
   dashboardSelection.value = 'CANCEL'
-  tab.value = 'cancel'
+  selectTab('cancel')
 }
 
 function clearOrderFilter() {
@@ -104,13 +107,29 @@ function clearOrderFilter() {
   orderFilter.value = 'ALL'
 }
 
-function onTabChange(name: string | number) {
-  if (name === 'orders') dashboardSelection.value = orderFilter.value
-  if (name === 'tutors') dashboardSelection.value = 'TUTORS'
-  if (name === 'cancel') dashboardSelection.value = 'CANCEL'
+function selectTab(name: 'home' | 'orders' | 'tutors' | 'students' | 'cancel') {
+  tab.value = name
+  router.replace({ path: '/admin', query: name === 'home' ? {} : { tab: name } })
+}
+
+function applyRouteTab() {
+  const value = String(route.query.tab || 'home')
+  tab.value = ['orders', 'tutors', 'students', 'cancel'].includes(value) ? value : 'home'
+  if (tab.value === 'home') {
+    dashboardSelection.value = 'HOME'
+  } else if (tab.value === 'tutors') {
+    dashboardSelection.value = 'TUTORS'
+  } else if (tab.value === 'cancel') {
+    dashboardSelection.value = 'CANCEL'
+  } else if (tab.value === 'students') {
+    dashboardSelection.value = 'HOME'
+  } else {
+    dashboardSelection.value = orderFilter.value
+  }
 }
 
 onMounted(load)
+watch(() => route.query.tab, applyRouteTab, { immediate: true })
 </script>
 
 <template>
@@ -144,7 +163,7 @@ onMounted(load)
       </div>
     </section>
 
-    <el-tabs v-model="tab" class="admin-tabs" @tab-change="onTabChange">
+    <el-tabs v-model="tab" class="admin-tabs">
       <el-tab-pane :label="`服务订单 (${orders.length})`" name="orders">
         <section class="card">
           <div v-if="orderFilter !== 'ALL'" class="filter-row">
@@ -256,6 +275,7 @@ onMounted(load)
 .filter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: #f2f8f3; color: var(--muted); }
 .filter-row strong { color: var(--brand-dark); }
 .admin-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }
+.admin-tabs :deep(.el-tabs__header) { display: none; }
 :deep(.el-table__row) { cursor: pointer; }
 .avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #dcebd1; color: var(--brand-dark); font-size: 19px; font-weight: 800; }
 .cap-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }

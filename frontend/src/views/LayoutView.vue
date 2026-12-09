@@ -17,7 +17,24 @@ let socket: WebSocket | null = null
 
 const roleTitle = computed(() => ({ PARENT: '家长工作台', TUTOR: '陪伴师工作台', ADMIN: '运营管理台' }[auth.role || 'PARENT']))
 const homePath = computed(() => `/${auth.role?.toLowerCase()}`)
-const activePath = computed(() => route.path.startsWith(homePath.value) ? homePath.value : route.path)
+const navItems = computed(() => {
+  if (auth.role === 'ADMIN') {
+    return [
+      { label: '运营总览', to: { path: '/admin' }, key: 'home' },
+      { label: '服务订单', to: { path: '/admin', query: { tab: 'orders' } }, key: 'orders' },
+      { label: '教师列表', to: { path: '/admin', query: { tab: 'tutors' } }, key: 'tutors' },
+      { label: '学生列表', to: { path: '/admin', query: { tab: 'students' } }, key: 'students' },
+      { label: '取消审核', to: { path: '/admin', query: { tab: 'cancel' } }, key: 'cancel' }
+    ]
+  }
+  return [{ label: '工作首页', to: { path: homePath.value }, key: 'home' }]
+})
+
+function isNavActive(item: { to: any; key: string }) {
+  if (route.path !== item.to.path) return false
+  const current = String(route.query.tab || 'home')
+  return current === item.key
+}
 
 async function loadUnread() {
   const result = await api.get<any, { count: number }>('/notifications/unread-count')
@@ -81,7 +98,12 @@ onBeforeUnmount(() => socket?.close())
       </router-link>
       <div class="role-chip">{{ roleTitle }}</div>
       <nav>
-        <router-link :to="homePath" :class="{ active: activePath === homePath }">工作首页</router-link>
+        <router-link
+          v-for="item in navItems"
+          :key="item.key"
+          :to="item.to"
+          :class="{ active: isNavActive(item) }"
+        >{{ item.label }}</router-link>
       </nav>
       <div class="sidebar-note">
         <span>服务理念</span>
