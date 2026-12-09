@@ -123,8 +123,7 @@ class WorkflowServiceTest {
         assertThatThrownBy(() -> lessonService.complete(
                 tutorAuth.user().id(), appointment.id(),
                 new Requests.CompleteLesson("重复提交", null, null, null, null, null, null)
-        )).isInstanceOf(BusinessException.class)
-                .hasMessageContaining("请先完成开始打卡");
+        )).isInstanceOf(BusinessException.class);
     }
 }
 

@@ -348,6 +348,18 @@ public class OrderService {
         } else {
             throw BusinessException.forbidden("当前角色不能取消订单");
         }
+        long inProgress = appointmentMapper.selectCount(new LambdaQueryWrapper<LessonAppointment>()
+                .eq(LessonAppointment::getOrderId, orderId)
+                .eq(LessonAppointment::getStatus, Enums.AppointmentStatus.IN_PROGRESS));
+        if (inProgress > 0) {
+            throw BusinessException.conflict("有服务正在执行中，不能取消整个订单");
+        }
+        appointmentMapper.update(null, new LambdaUpdateWrapper<LessonAppointment>()
+                .eq(LessonAppointment::getOrderId, orderId)
+                .in(LessonAppointment::getStatus, Enums.AppointmentStatus.SCHEDULED,
+                        Enums.AppointmentStatus.CANCEL_REVIEW)
+                .set(LessonAppointment::getStatus, Enums.AppointmentStatus.CANCELLED)
+                .set(LessonAppointment::getCancellationReason, "订单取消：" + request.reason().trim()));
         order.setStatus(Enums.OrderStatus.CANCELLED);
         order.setReviewNote(request.reason().trim());
         order.setUpdatedAt(LocalDateTime.now());

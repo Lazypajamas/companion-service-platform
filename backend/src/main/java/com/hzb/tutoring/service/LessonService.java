@@ -94,6 +94,10 @@ public class LessonService {
     public ViewModels.Appointment checkIn(Long userId, Long appointmentId) {
         TutorProfile tutor = profileService.requireApprovedTutorByUser(userId);
         LessonAppointment appointment = requireTutorAppointment(tutor.getId(), appointmentId);
+        CompanionOrder order = requireOrder(appointment.getOrderId());
+        if (order.getStatus() != Enums.OrderStatus.ACTIVE) {
+            throw BusinessException.conflict("订单当前不是服务中状态，不能打卡");
+        }
         if (appointment.getStatus() != Enums.AppointmentStatus.SCHEDULED) {
             throw BusinessException.conflict("当前服务不能开始打卡");
         }
@@ -111,7 +115,6 @@ public class LessonService {
                 .set(LessonAppointment::getCheckInAt, now));
         if (updated == 0) throw BusinessException.conflict("打卡状态已发生变化，请刷新");
         appointment = appointmentMapper.selectById(appointmentId);
-        CompanionOrder order = requireOrder(appointment.getOrderId());
         notificationService.send(order.getParentId(), "陪伴师已开始服务",
                 "订单 #" + order.getId() + " 的陪伴师已完成开始打卡。", "ORDER", order.getId());
         return view(appointment);
@@ -125,6 +128,10 @@ public class LessonService {
     ) {
         TutorProfile tutor = profileService.requireApprovedTutorByUser(userId);
         LessonAppointment appointment = requireTutorAppointment(tutor.getId(), appointmentId);
+        CompanionOrder order = requireOrder(appointment.getOrderId());
+        if (order.getStatus() != Enums.OrderStatus.ACTIVE) {
+            throw BusinessException.conflict("订单当前不是服务中状态，不能结束打卡");
+        }
         if (appointment.getStatus() != Enums.AppointmentStatus.IN_PROGRESS) {
             throw BusinessException.conflict("请先完成开始打卡");
         }
@@ -147,7 +154,6 @@ public class LessonService {
         report.setCreatedAt(now);
         reportMapper.insert(report);
 
-        CompanionOrder order = requireOrder(appointment.getOrderId());
         order.setCompletedSessions(order.getCompletedSessions() + 1);
         if (order.getCompletedSessions() >= order.getTotalSessions()) {
             order.setStatus(Enums.OrderStatus.COMPLETED);
