@@ -96,6 +96,8 @@ class WorkflowServiceTest {
                 new Requests.Cancellation("临期生病")
         );
         assertThat(review.status()).isEqualTo(Enums.AppointmentStatus.CANCEL_REVIEW);
+        assertThat(lessonService.cancelReviews())
+                .anyMatch(item -> item.appointmentId().equals(nearAppointment.id()));
         lessonService.resolveCancellation(admin.getId(), nearAppointment.id(),
                 new Requests.ResolveCancellation("CANCEL", "确认临期取消，不扣次"));
 

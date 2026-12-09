@@ -49,6 +49,16 @@ async function openNotifications() {
   unread.value = 0
 }
 
+function openRelated(message: AppNotification) {
+  if (message.refType === 'ORDER' && message.refId) {
+    drawer.value = false
+    router.push(`/${auth.role?.toLowerCase()}/orders/${message.refId}`)
+  } else if (message.refType === 'TUTOR_PROFILE') {
+    drawer.value = false
+    router.push('/tutor')
+  }
+}
+
 function logout() {
   socket?.close()
   auth.logout()
@@ -103,7 +113,7 @@ onBeforeUnmount(() => socket?.close())
     </div>
     <el-drawer v-model="drawer" title="消息中心" size="420px">
       <div v-if="notifications.length === 0" class="empty">暂时没有消息</div>
-      <div v-for="item in notifications" :key="item.id" class="notice">
+      <div v-for="item in notifications" :key="item.id" class="notice notice-clickable" @click="openRelated(item)">
         <div class="notice-head"><strong>{{ item.title }}</strong><span>{{ formatDate(item.createdAt) }}</span></div>
         <p>{{ item.content }}</p>
       </div>
@@ -129,6 +139,8 @@ nav a.active, nav a:hover { background: rgba(255,255,255,.1); color: white; }
 .topbar { height: 70px; padding: 0 26px; display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,.72); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(223,232,226,.8); position: sticky; top: 0; z-index: 10; }
 .top-actions { display: flex; gap: 12px; align-items: center; }
 .notice { border-bottom: 1px solid var(--line); padding: 16px 0; }
+.notice-clickable { cursor: pointer; border-radius: 8px; padding-left: 8px; padding-right: 8px; }
+.notice-clickable:hover { background: #f7faf7; }
 .notice-head { display: flex; justify-content: space-between; gap: 12px; }
 .notice-head span { color: var(--muted); font-size: 12px; }
 .notice p { color: var(--muted); line-height: 1.6; margin-bottom: 0; }

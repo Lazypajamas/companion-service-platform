@@ -119,5 +119,10 @@ public class AdminController {
     ) {
         return ApiResponse.ok(lessonService.resolveCancellation(user.id(), id, request));
     }
+
+    @GetMapping("/cancel-reviews")
+    public ApiResponse<List<ViewModels.CancelReview>> cancelReviews() {
+        return ApiResponse.ok(lessonService.cancelReviews());
+    }
 }
 

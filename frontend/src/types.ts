@@ -104,4 +104,13 @@ export interface AppNotification {
   readAt?: string
   createdAt: string
 }
+export interface CancelReview {
+  appointmentId: number
+  orderId: number
+  childName: string
+  tutorName: string
+  startAt: string
+  endAt: string
+  reason: string
+}
 

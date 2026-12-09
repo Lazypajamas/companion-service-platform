@@ -23,6 +23,7 @@ public class LessonService {
     private final TutorProfileMapper tutorMapper;
     private final AppUserMapper userMapper;
     private final OrderEventMapper eventMapper;
+    private final ChildProfileMapper childMapper;
     private final ProfileService profileService;
     private final NotificationService notificationService;
 
@@ -34,6 +35,7 @@ public class LessonService {
             TutorProfileMapper tutorMapper,
             AppUserMapper userMapper,
             OrderEventMapper eventMapper,
+            ChildProfileMapper childMapper,
             ProfileService profileService,
             NotificationService notificationService
     ) {
@@ -44,6 +46,7 @@ public class LessonService {
         this.tutorMapper = tutorMapper;
         this.userMapper = userMapper;
         this.eventMapper = eventMapper;
+        this.childMapper = childMapper;
         this.profileService = profileService;
         this.notificationService = notificationService;
     }
@@ -307,6 +310,26 @@ public class LessonService {
             notificationService.send(tutor.getUserId(), "家长提交了反馈",
                     "家长对订单 #" + order.getId() + " 的一次服务提交了反馈。", "ORDER", order.getId());
         }
+    }
+
+    public List<ViewModels.CancelReview> cancelReviews() {
+        return appointmentMapper.selectList(new LambdaQueryWrapper<LessonAppointment>()
+                        .eq(LessonAppointment::getStatus, Enums.AppointmentStatus.CANCEL_REVIEW)
+                        .orderByAsc(LessonAppointment::getStartAt))
+                .stream()
+                .map(appointment -> {
+                    CompanionOrder order = orderMapper.selectById(appointment.getOrderId());
+                    ChildProfile child = order == null ? null : childMapper.selectById(order.getChildId());
+                    TutorProfile tutor = tutorMapper.selectById(appointment.getTutorId());
+                    AppUser tutorUser = tutor == null ? null : userMapper.selectById(tutor.getUserId());
+                    return new ViewModels.CancelReview(
+                            appointment.getId(), appointment.getOrderId(),
+                            child == null ? "孩子档案" : child.getName(),
+                            tutorUser == null ? "陪伴师" : tutorUser.getDisplayName(),
+                            appointment.getStartAt(), appointment.getEndAt(), appointment.getCancellationReason()
+                    );
+                })
+                .toList();
     }
 
     private LessonAppointment requireTutorAppointment(Long tutorId, Long appointmentId) {

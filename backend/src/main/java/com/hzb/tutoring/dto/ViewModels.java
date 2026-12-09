@@ -33,6 +33,8 @@ public final class ViewModels {
                               List<Appointment> appointments, GrowthPlan growthPlan) {}
     public record Notification(Long id, String title, String content, String refType, Long refId,
                                LocalDateTime readAt, LocalDateTime createdAt) {}
+    public record CancelReview(Long appointmentId, Long orderId, String childName, String tutorName,
+                               LocalDateTime startAt, LocalDateTime endAt, String reason) {}
     public record Dashboard(long totalOrders, long recruitingOrders, long activeOrders,
                             long completedSessions, long pendingTutors) {}
 }
