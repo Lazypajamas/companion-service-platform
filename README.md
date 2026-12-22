@@ -30,6 +30,7 @@
 ## 项目文档
 
 - [系统架构与状态流转](docs/architecture.md)
+- [接口与前后端代码对应说明](docs/api-code-map.md)
 - [课程验收演示脚本](docs/demo-script.md)
 - [阿里云部署说明](docs/deployment.md)
 - [验收检查清单](docs/acceptance-checklist.md)
