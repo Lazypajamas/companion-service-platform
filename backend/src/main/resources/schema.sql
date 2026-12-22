@@ -92,6 +92,8 @@ CREATE TABLE IF NOT EXISTS lesson_appointment (
     check_in_at DATETIME,
     check_out_at DATETIME,
     parent_feedback VARCHAR(1500),
+    cancellation_reason VARCHAR(500),
+    admin_resolution VARCHAR(500),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_lesson_order FOREIGN KEY (order_id) REFERENCES companion_order(id),
     CONSTRAINT fk_lesson_tutor FOREIGN KEY (tutor_id) REFERENCES tutor_profile(id),
