@@ -1,5 +1,56 @@
 # 阿里云部署说明
 
+## 当前在线环境
+
+当前项目已部署到阿里云华东 1（杭州）ECS：
+
+- 访问地址：<http://47.111.206.67>
+- 操作系统：Ubuntu 22.04
+- 应用：`companion.service`
+- 数据库：本机 MySQL 8.0
+- Web 入口：Nginx
+- 后端：Java 17，只监听本机 8080
+- 数据库：只监听本机 3306，不对公网开放
+
+服务器采用“本地构建，上传运行”的方式，避免 2 GB 内存服务器在运行 MySQL 时再次编译 Maven 或 Vue 项目。
+
+更新版本时在本地执行：
+
+```powershell
+cd E:\hzb-project\tutoring-platform\backend
+mvn clean package
+scp -i "$env:USERPROFILE\.ssh\hzb_ecs_deploy" `
+  target\tutoring-platform-0.0.1-SNAPSHOT.jar `
+  root@47.111.206.67:/opt/companion/app.jar
+
+cd ..\frontend
+npm run build
+scp -i "$env:USERPROFILE\.ssh\hzb_ecs_deploy" -r `
+  dist/. root@47.111.206.67:/opt/companion/frontend/
+```
+
+然后在服务器执行：
+
+```bash
+chown -R companion:companion /opt/companion
+systemctl restart companion
+systemctl reload nginx
+```
+
+运行状态检查：
+
+```bash
+systemctl status companion mysql nginx
+journalctl -u companion -n 100 --no-pager
+curl http://127.0.0.1/api/public/meta
+```
+
+数据库备份：
+
+```bash
+mysqldump --single-transaction -uroot tutoring_platform | gzip > /root/tutoring-$(date +%F-%H%M).sql.gz
+```
+
 ## 1. 准备服务器
 
 - 推荐 Ubuntu 22.04 / 24.04，至少 2 核 2 GB。

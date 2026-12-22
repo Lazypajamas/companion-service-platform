@@ -1,0 +1,21 @@
+[Unit]
+Description=Companion service platform backend
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=companion
+Group=companion
+WorkingDirectory=/opt/companion
+EnvironmentFile=/etc/companion/companion.env
+ExecStart=/usr/bin/java -Xms128m -Xmx512m -jar /opt/companion/app.jar
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+
