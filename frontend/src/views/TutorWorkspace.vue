@@ -109,7 +109,7 @@ onMounted(load)
         <h1 class="page-title">你好，{{ profile?.displayName || '陪伴师' }}</h1>
         <p class="page-subtitle">从接单、打卡到成长反馈，把每一次真实陪伴记录好。</p>
       </div>
-      <el-tag v-if="profile" size="large" :type="tagType(profile.approvalStatus)">
+      <el-tag v-if="profile" class="hero-tag" size="large" :type="tagType(profile.approvalStatus)">
         {{ profile.approvalStatus === 'APPROVED' ? '已认证陪伴师' : profile.approvalStatus === 'PENDING' ? '资料待审核' : '审核未通过' }}
       </el-tag>
     </div>
@@ -213,7 +213,10 @@ onMounted(load)
 <style scoped>
 .tutor-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 8px 0 24px; }
 .eyebrow { color: var(--brand); font-size: 12px; letter-spacing: 2px; font-weight: 700; margin: 0 0 8px; }
-.stats { margin-bottom: 18px; }
+.hero-tag { background: rgba(255,255,255,.15); color: white; border-color: rgba(255,255,255,.22); padding: 9px 14px; }
+.stats { margin-bottom: 20px; }
+.stats .card { position: relative; overflow: hidden; }
+.stats .card::after { content: ""; position: absolute; width: 72px; height: 72px; border-radius: 50%; right: -22px; top: -24px; background: rgba(24,115,99,.07); }
 .workspace-tabs { background: transparent; }
 .order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
 .order-card { cursor: pointer; }

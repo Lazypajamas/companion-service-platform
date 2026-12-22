@@ -140,6 +140,7 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
         <h1 class="page-title">把真实需求交给合适的陪伴师</h1>
         <p class="page-subtitle">审核订单、筛选候选人，并持续查看服务完成情况。</p>
       </div>
+      <div class="admin-head-status"><i></i><div><strong>服务运行正常</strong><span>订单与消息实时同步</span></div></div>
     </div>
 
     <section class="grid grid-3 stats">
@@ -265,7 +266,12 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 </template>
 
 <style scoped>
-.admin-head { margin: 8px 0 24px; }
+.admin-head { margin: 4px 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.admin-head-status { position: relative; z-index: 1; display: flex; gap: 10px; align-items: center; padding: 12px 15px; border: 1px solid rgba(255,255,255,.16); border-radius: 14px; background: rgba(255,255,255,.1); backdrop-filter: blur(10px); }
+.admin-head-status > i { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 6px rgba(201,232,120,.12); }
+.admin-head-status strong, .admin-head-status span { display: block; }
+.admin-head-status strong { font-size: 13px; }
+.admin-head-status span { color: rgba(255,255,255,.62); font-size: 11px; margin-top: 2px; }
 .eyebrow { color: var(--brand); font-size: 12px; letter-spacing: 2px; font-weight: 700; margin: 0 0 8px; }
 .stats { margin-bottom: 18px; }
 .stat-card { cursor: pointer; position: relative; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
@@ -274,6 +280,17 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 .stat-card small { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
 .filter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: #f2f8f3; color: var(--muted); }
 .filter-row strong { color: var(--brand-dark); }
+.stats .card:nth-child(1)::before { background: var(--brand); }
+.stats .card:nth-child(2)::before { background: var(--amber); }
+.stats .card:nth-child(3)::before { background: #4f9bd8; }
+.stats .card:nth-child(4)::before { background: #9278d1; }
+.stats .card:nth-child(5)::before { background: var(--coral); }
+.stats .card:nth-child(6)::before { background: #62a871; }
+.stats .card::before { content: ""; position: absolute; left: 0; top: 20px; width: 4px; height: 30px; border-radius: 0 4px 4px 0; }
+@media (max-width: 760px) {
+  .admin-head { align-items: flex-start; flex-direction: column; }
+  .admin-head-status { width: 100%; }
+}
 .admin-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }
 .admin-tabs :deep(.el-tabs__header) { display: none; }
 :deep(.el-table__row) { cursor: pointer; }

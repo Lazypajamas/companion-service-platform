@@ -145,7 +145,7 @@ onMounted(load)
         <h1 class="page-title">看见每一次陪伴的变化</h1>
         <p class="page-subtitle">提交真实需求，由机构审核并筛选合适的成长陪伴师。</p>
       </div>
-      <el-button type="primary" size="large" :icon="Plus" @click="openOrderDialog">发布陪伴需求</el-button>
+      <el-button class="hero-action" size="large" :icon="Plus" @click="openOrderDialog">发布陪伴需求</el-button>
     </div>
 
     <section class="grid grid-3 stats">
@@ -244,8 +244,12 @@ onMounted(load)
 
 <style scoped>
 .hero { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 8px 0 24px; }
+.hero-action { background: var(--lime); border-color: var(--lime); color: #123f37; box-shadow: 0 12px 26px rgba(7,44,36,.22); }
+.hero-action:hover { background: #d8f291; border-color: #d8f291; color: #123f37; transform: translateY(-1px); }
 .eyebrow { color: var(--brand); font-size: 12px; letter-spacing: 2px; font-weight: 700; margin: 0 0 8px; }
-.stats { margin-bottom: 18px; }
+.stats { margin-bottom: 20px; }
+.stats .card { position: relative; overflow: hidden; }
+.stats .card::after { content: ""; position: absolute; width: 72px; height: 72px; border-radius: 50%; right: -22px; top: -24px; background: rgba(24,115,99,.07); }
 .children-card { margin-bottom: 26px; }
 .children { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .child-item { display: flex; gap: 13px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: #fbfdfb; }
