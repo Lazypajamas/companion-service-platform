@@ -11,6 +11,11 @@ const loading = ref(true)
 const detail = ref<OrderDetail>()
 const feedbacks = ref<Record<number, string>>({})
 
+function returnToOrders() {
+  const returnTo = typeof route.query.returnTo === 'string' ? route.query.returnTo : ''
+  router.push(returnTo.startsWith('/parent') ? returnTo : '/parent?tab=orders')
+}
+
 async function load() {
   loading.value = true
   try {
@@ -62,7 +67,7 @@ onMounted(load)
 
 <template>
   <main class="page" v-loading="loading">
-    <button class="back-link" @click="router.push('/parent')">← 返回我的订单</button>
+    <button class="back-link" @click="returnToOrders">← 返回我的订单</button>
     <template v-if="detail">
       <header class="detail-head">
         <div>

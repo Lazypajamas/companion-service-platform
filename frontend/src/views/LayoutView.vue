@@ -35,6 +35,13 @@ const navItems = computed(() => {
       { label: '我的资料', to: { path: '/tutor', query: { tab: 'profile' } }, key: 'profile', icon: User }
     ]
   }
+  if (auth.role === 'PARENT') {
+    return [
+      { label: '工作首页', to: { path: '/parent' }, key: 'home', icon: HomeFilled },
+      { label: '我的订单', to: { path: '/parent', query: { tab: 'orders' } }, key: 'orders', icon: Tickets },
+      { label: '孩子档案', to: { path: '/parent', query: { tab: 'children' } }, key: 'children', icon: School }
+    ]
+  }
   return [{ label: '工作首页', to: { path: homePath.value }, key: 'home', icon: HomeFilled }]
 })
 

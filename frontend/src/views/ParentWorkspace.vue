@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Child, Dashboard, GradeBand, OrderSummary, ServiceType } from '../types'
 
 const router = useRouter()
+const route = useRoute()
+type ParentTab = 'home' | 'orders' | 'children'
+const tab = ref<ParentTab>('home')
+const orderFilter = ref<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL')
 const loading = ref(true)
 const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOrders: 0, completedSessions: 0, pendingTutors: 0 })
 const children = ref<Child[]>([])
@@ -31,6 +35,11 @@ const orderForm = reactive({
 })
 
 const selectedChild = computed(() => children.value.find((item) => item.id === orderForm.childId))
+const filteredOrders = computed(() =>
+  orderFilter.value === 'ALL'
+    ? orders.value
+    : orders.value.filter((order) => order.status === orderFilter.value)
+)
 
 async function load() {
   loading.value = true
@@ -121,7 +130,10 @@ async function createOrder() {
     ElMessage.success('需求已提交，等待管理员审核')
     orderDialog.value = false
     await load()
-    router.push(`/parent/orders/${detail.summary.id}`)
+    router.push({
+      path: `/parent/orders/${detail.summary.id}`,
+      query: { returnTo: '/parent?tab=orders' }
+    })
   } finally {
     saving.value = false
   }
@@ -134,12 +146,37 @@ function tagType(status: string) {
   return ''
 }
 
+function selectTab(name: ParentTab, filter: 'ALL' | 'ACTIVE' | 'COMPLETED' = orderFilter.value) {
+  tab.value = name
+  if (name === 'orders') orderFilter.value = filter
+  const query: Record<string, string> = name === 'home' ? {} : { tab: name }
+  if (name === 'orders' && filter !== 'ALL') query.filter = filter
+  router.replace({ path: '/parent', query })
+}
+
+function openOrder(orderId: number) {
+  router.push({
+    path: `/parent/orders/${orderId}`,
+    query: { returnTo: route.fullPath }
+  })
+}
+
+function applyRouteTab() {
+  const value = String(route.query.tab || 'home')
+  tab.value = ['orders', 'children'].includes(value) ? value as ParentTab : 'home'
+  const filter = String(route.query.filter || 'ALL')
+  orderFilter.value = ['ALL', 'ACTIVE', 'COMPLETED'].includes(filter)
+    ? filter as typeof orderFilter.value
+    : 'ALL'
+}
+
 onMounted(load)
+watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: true })
 </script>
 
 <template>
   <main class="page" v-loading="loading">
-    <div class="hero">
+    <div v-if="tab === 'home'" class="hero">
       <div>
         <p class="eyebrow">家长服务中心</p>
         <h1 class="page-title">看见每一次陪伴的变化</h1>
@@ -148,37 +185,49 @@ onMounted(load)
       <el-button class="hero-action" size="large" :icon="Plus" @click="openOrderDialog">发布陪伴需求</el-button>
     </div>
 
-    <section class="grid grid-3 stats">
-      <div class="card"><span class="soft-label">服务订单</span><div class="value">{{ dashboard.totalOrders }}</div></div>
-      <div class="card"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div></div>
-      <div class="card"><span class="soft-label">已经完成的陪伴</span><div class="value">{{ dashboard.completedSessions }}</div></div>
+    <section v-if="tab === 'home'" class="grid grid-3 stats">
+      <div class="card stat-card" @click="selectTab('orders', 'ALL')"><span class="soft-label">服务订单</span><div class="value">{{ dashboard.totalOrders }}</div><small>点击查看我的订单</small></div>
+      <div class="card stat-card" @click="selectTab('orders', 'ACTIVE')"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div><small>点击查看进行中订单</small></div>
+      <div class="card stat-card" @click="selectTab('orders', 'COMPLETED')"><span class="soft-label">已经完成的陪伴</span><div class="value">{{ dashboard.completedSessions }}</div><small>点击查看已完成订单</small></div>
     </section>
 
-    <section class="card children-card">
-      <div class="section-head">
-        <h2>孩子档案</h2>
-        <el-button :icon="Plus" @click="openCreateChild">添加孩子</el-button>
+    <section v-if="tab === 'children'">
+      <div class="subpage-head">
+        <div><span class="eyebrow">家庭档案</span><h1 class="page-title">孩子档案</h1><p class="page-subtitle">维护孩子年级和成长备注，便于管理员匹配更适合的陪伴师。</p></div>
+        <el-button type="primary" :icon="Plus" @click="openCreateChild">添加孩子</el-button>
       </div>
-      <div v-if="children.length" class="children">
-        <div v-for="child in children" :key="child.id" class="child-item">
-          <div class="avatar">{{ child.name.slice(0, 1) }}</div>
-          <div class="child-copy">
-            <strong>{{ child.name }}</strong>
-            <p>{{ gradeText[child.gradeBand] }} · {{ child.notes || '暂未填写成长备注' }}</p>
-          </div>
-          <div class="child-actions">
-            <el-button text type="primary" @click="openEditChild(child)">编辑</el-button>
-            <el-button text type="danger" @click="removeChild(child)">删除</el-button>
+      <div class="card children-card">
+        <div v-if="children.length" class="children">
+          <div v-for="child in children" :key="child.id" class="child-item">
+            <div class="avatar">{{ child.name.slice(0, 1) }}</div>
+            <div class="child-copy">
+              <strong>{{ child.name }}</strong>
+              <p>{{ gradeText[child.gradeBand] }} · {{ child.notes || '暂未填写成长备注' }}</p>
+            </div>
+            <div class="child-actions">
+              <el-button text type="primary" @click="openEditChild(child)">编辑</el-button>
+              <el-button text type="danger" @click="removeChild(child)">删除</el-button>
+            </div>
           </div>
         </div>
+        <div v-else class="empty">先建立孩子档案，再提交陪读或补课需求。</div>
       </div>
-      <div v-else class="empty">先建立孩子档案，再提交陪读或补课需求。</div>
     </section>
 
-    <section class="orders-section">
-      <div class="section-head"><h2>我的服务订单</h2><span class="muted">{{ orders.length }} 个订单</span></div>
-      <div v-if="orders.length" class="order-list">
-        <article v-for="order in orders" :key="order.id" class="order-card" @click="router.push(`/parent/orders/${order.id}`)">
+    <section v-if="tab === 'orders'" class="orders-section">
+      <div class="subpage-head">
+        <div><span class="eyebrow">服务记录</span><h1 class="page-title">我的订单</h1><p class="page-subtitle">查看需求进度、已选老师和每一次陪伴记录。</p></div>
+        <span class="muted">共 {{ orders.length }} 个订单</span>
+      </div>
+      <div class="order-filter-bar">
+        <el-radio-group v-model="orderFilter" @change="selectTab('orders', orderFilter)">
+          <el-radio-button value="ALL">全部 {{ orders.length }}</el-radio-button>
+          <el-radio-button value="ACTIVE">进行中 {{ orders.filter(o => o.status === 'ACTIVE').length }}</el-radio-button>
+          <el-radio-button value="COMPLETED">已完成 {{ orders.filter(o => o.status === 'COMPLETED').length }}</el-radio-button>
+        </el-radio-group>
+      </div>
+      <div v-if="filteredOrders.length" class="order-list">
+        <article v-for="order in filteredOrders" :key="order.id" class="order-card" @click="openOrder(order.id)">
           <div class="order-top">
             <div>
               <span class="soft-label">订单 #{{ order.id }} · {{ formatDate(order.createdAt) }}</span>
@@ -250,6 +299,13 @@ onMounted(load)
 .stats { margin-bottom: 20px; }
 .stats .card { position: relative; overflow: hidden; }
 .stats .card::after { content: ""; position: absolute; width: 72px; height: 72px; border-radius: 50%; right: -22px; top: -24px; background: rgba(24,115,99,.07); }
+.stat-card { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.stat-card:hover { transform: translateY(-3px); border-color: #a9cdbd; box-shadow: var(--shadow-hover); }
+.stat-card small { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
+.subpage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin: 2px 0 20px; }
+.subpage-head .eyebrow { margin-bottom: 6px; }
+.subpage-head .page-subtitle { margin-bottom: 0; }
+.order-filter-bar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
 .children-card { margin-bottom: 26px; }
 .children { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .child-item { display: flex; gap: 13px; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: #fbfdfb; }
