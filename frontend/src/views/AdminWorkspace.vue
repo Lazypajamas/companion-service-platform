@@ -23,7 +23,10 @@ const reviewDialog = ref(false)
 const currentTutor = ref<TutorProfile>()
 const detailDrawer = ref(false)
 const selectedTutor = ref<TutorProfile>()
-const reviewForm = reactiveReview()
+const reviewForm = reactive({
+  status: 'APPROVED' as 'APPROVED' | 'REJECTED',
+  note: ''
+})
 const saving = ref(false)
 const filteredOrders = computed(() =>
   orderFilter.value === 'ALL'
@@ -31,10 +34,6 @@ const filteredOrders = computed(() =>
     : orders.value.filter((order) => order.status === orderFilter.value)
 )
 const completedOrderCount = computed(() => orders.value.filter((order) => order.status === 'COMPLETED').length)
-
-function reactiveReview() {
-  return { status: 'APPROVED' as 'APPROVED' | 'REJECTED', note: '' }
-}
 
 async function load() {
   loading.value = true
