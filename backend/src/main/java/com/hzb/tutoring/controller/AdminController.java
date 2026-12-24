@@ -121,6 +121,15 @@ public class AdminController {
         return ApiResponse.ok(lessonService.createAppointment(user.id(), id, request));
     }
 
+    @PostMapping("/orders/{id}/appointments/batch")
+    public ApiResponse<ViewModels.BatchAppointmentResult> createAppointments(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody Requests.BatchAppointment request
+    ) {
+        return ApiResponse.ok(lessonService.createAppointments(user.id(), id, request));
+    }
+
     @PostMapping("/appointments/{id}/resolve-cancel")
     public ApiResponse<ViewModels.Appointment> resolveCancellation(
             @AuthenticationPrincipal AuthenticatedUser user,

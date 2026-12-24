@@ -18,7 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Base64;
 import java.util.List;
 
@@ -183,6 +187,42 @@ class WorkflowServiceTest {
         assertThat(completed.appointments().get(0).report().getStudyCompletion()).contains("英语阅读");
         assertThat(completed.appointments().get(0).checkInAt()).isNotNull();
         assertThat(completed.appointments().get(0).checkOutAt()).isNotNull();
+
+        var batchOrder = new com.hzb.tutoring.domain.CompanionOrder();
+        batchOrder.setParentId(parentAuth.user().id());
+        batchOrder.setChildId(child.id());
+        batchOrder.setTutorId(tutorProfile.id());
+        batchOrder.setServiceType(Enums.ServiceType.COMPANION);
+        batchOrder.setGradeBand(Enums.GradeBand.JUNIOR);
+        batchOrder.setLessonMode(Enums.LessonMode.OFFLINE);
+        batchOrder.setGoal("工作日批量排课测试");
+        batchOrder.setScheduleText("周一至周五 19:00-21:00");
+        batchOrder.setStatus(Enums.OrderStatus.ACTIVE);
+        batchOrder.setTotalSessions(5);
+        batchOrder.setCompletedSessions(0);
+        batchOrder.setCreatedAt(LocalDateTime.now());
+        batchOrder.setUpdatedAt(LocalDateTime.now());
+        orderMapper.insert(batchOrder);
+        LocalDate monday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        ViewModels.BatchAppointmentResult batch = lessonService.createAppointments(
+                admin.getId(), batchOrder.getId(),
+                new Requests.BatchAppointment(
+                        monday, monday.plusDays(4),
+                        LocalTime.of(19, 0), LocalTime.of(21, 0),
+                        List.of(1, 2, 3, 4, 5)
+                )
+        );
+        assertThat(batch.createdCount()).isEqualTo(5);
+        assertThat(batch.appointments()).hasSize(5)
+                .allMatch(item -> item.status() == Enums.AppointmentStatus.SCHEDULED);
+        assertThatThrownBy(() -> lessonService.createAppointments(
+                admin.getId(), batchOrder.getId(),
+                new Requests.BatchAppointment(
+                        monday.plusDays(7), monday.plusDays(11),
+                        LocalTime.of(19, 0), LocalTime.of(21, 0),
+                        List.of(1, 2, 3, 4, 5)
+                )
+        )).isInstanceOf(BusinessException.class);
 
         assertThatThrownBy(() -> lessonService.complete(
                 tutorAuth.user().id(), appointment.id(),

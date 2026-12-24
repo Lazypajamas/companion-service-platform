@@ -11,7 +11,45 @@ const loading = ref(true)
 const detail = ref<OrderDetail>()
 const scheduleDialog = ref(false)
 const saving = ref(false)
-const scheduleForm = reactive({ startAt: '', endAt: '' })
+const weekdayOptions = [
+  { value: 1, label: '周一' },
+  { value: 2, label: '周二' },
+  { value: 3, label: '周三' },
+  { value: 4, label: '周四' },
+  { value: 5, label: '周五' },
+  { value: 6, label: '周六' },
+  { value: 7, label: '周日' }
+]
+const scheduleForm = reactive({
+  startDate: '',
+  endDate: '',
+  startTime: '19:00:00',
+  endTime: '21:00:00',
+  weekdays: [1, 2, 3, 4, 5] as number[]
+})
+
+const scheduledCount = computed(() => {
+  if (!scheduleForm.startDate || !scheduleForm.endDate || !scheduleForm.weekdays.length) return 0
+  const start = new Date(`${scheduleForm.startDate}T12:00:00`)
+  const end = new Date(`${scheduleForm.endDate}T12:00:00`)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 0
+  let count = 0
+  const cursor = new Date(start)
+  while (cursor <= end && count <= 400) {
+    const weekday = cursor.getDay() === 0 ? 7 : cursor.getDay()
+    if (scheduleForm.weekdays.includes(weekday)) count++
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return count
+})
+
+const remainingToSchedule = computed(() => {
+  if (!detail.value) return 0
+  const occupied = detail.value.appointments.filter((item) =>
+    ['SCHEDULED', 'IN_PROGRESS'].includes(item.status)
+  ).length
+  return Math.max(0, detail.value.summary.totalSessions - detail.value.summary.completedSessions - occupied)
+})
 
 function returnToPreviousPage() {
   const returnTo = typeof route.query.returnTo === 'string' ? route.query.returnTo : ''
@@ -54,12 +92,43 @@ async function pushCandidate(application: Application) {
   await load()
 }
 
+function dateString(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function openScheduleDialog() {
+  const start = new Date()
+  start.setHours(12, 0, 0, 0)
+  start.setDate(start.getDate() + 1)
+  const end = new Date(start)
+  end.setDate(end.getDate() + 6)
+  Object.assign(scheduleForm, {
+    startDate: dateString(start),
+    endDate: dateString(end),
+    startTime: '19:00:00',
+    endTime: '21:00:00',
+    weekdays: [1, 2, 3, 4, 5]
+  })
+  scheduleDialog.value = true
+}
+
 async function addAppointment() {
-  if (!scheduleForm.startAt || !scheduleForm.endAt) return ElMessage.warning('请选择服务开始与结束时间')
+  if (!scheduleForm.startDate || !scheduleForm.endDate) return ElMessage.warning('请选择开始和结束日期')
+  if (!scheduleForm.weekdays.length) return ElMessage.warning('请至少选择一个服务星期')
+  if (scheduledCount.value === 0) return ElMessage.warning('所选日期内没有符合星期条件的服务日期')
+  if (scheduledCount.value > remainingToSchedule.value) {
+    return ElMessage.warning(`当前最多还能安排 ${remainingToSchedule.value} 次服务`)
+  }
   saving.value = true
   try {
-    await api.post(`/admin/orders/${route.params.id}/appointments`, scheduleForm)
-    ElMessage.success('服务安排已创建')
+    const result = await api.post<any, { createdCount: number }>(
+      `/admin/orders/${route.params.id}/appointments/batch`,
+      scheduleForm
+    )
+    ElMessage.success(`已一次性安排 ${result.createdCount} 次服务`)
     scheduleDialog.value = false
     await load()
   } finally {
@@ -105,7 +174,7 @@ onMounted(load)
       <div class="action-bar card">
         <div><strong>当前状态：{{ statusText[detail.summary.status] }}</strong><p>{{ detail.summary.status === 'SUBMITTED' ? '审核需求后发布给陪伴师。' : detail.summary.status === 'RECRUITING' ? '可继续接收报名，并逐位推送候选人给家长。' : detail.summary.status === 'PARENT_SELECTING' ? '等待家长选择陪伴师。' : '服务已匹配，可以安排具体时间。' }}</p></div>
         <el-button v-if="detail.summary.status === 'SUBMITTED'" type="primary" @click="publish">审核并发布</el-button>
-        <el-button v-if="detail.summary.status === 'ACTIVE'" type="primary" @click="scheduleDialog = true">安排服务时间</el-button>
+        <el-button v-if="detail.summary.status === 'ACTIVE'" type="primary" @click="openScheduleDialog">批量安排服务</el-button>
         <el-button
           v-if="!['COMPLETED', 'CANCELLED'].includes(detail.summary.status)"
           type="danger"
@@ -186,12 +255,46 @@ onMounted(load)
       </section>
     </template>
 
-    <el-dialog v-model="scheduleDialog" append-to-body title="安排服务时间" width="560px">
+    <el-dialog v-model="scheduleDialog" append-to-body title="批量安排服务时间" width="680px">
       <el-form label-position="top">
-        <el-form-item label="开始时间"><el-date-picker v-model="scheduleForm.startAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width:100%" /></el-form-item>
-        <el-form-item label="结束时间"><el-date-picker v-model="scheduleForm.endAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width:100%" /></el-form-item>
+        <div class="schedule-date-grid">
+          <el-form-item label="开始日期">
+            <el-date-picker v-model="scheduleForm.startDate" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+          </el-form-item>
+          <el-form-item label="结束日期">
+            <el-date-picker v-model="scheduleForm.endDate" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+          </el-form-item>
+        </div>
+        <el-form-item label="每周服务日">
+          <el-checkbox-group v-model="scheduleForm.weekdays" class="weekday-group">
+            <el-checkbox-button v-for="day in weekdayOptions" :key="day.value" :value="day.value">{{ day.label }}</el-checkbox-button>
+          </el-checkbox-group>
+        </el-form-item>
+        <div class="schedule-date-grid">
+          <el-form-item label="每天开始时间">
+            <el-time-picker v-model="scheduleForm.startTime" value-format="HH:mm:ss" format="HH:mm" style="width:100%" />
+          </el-form-item>
+          <el-form-item label="每天结束时间">
+            <el-time-picker v-model="scheduleForm.endTime" value-format="HH:mm:ss" format="HH:mm" style="width:100%" />
+          </el-form-item>
+        </div>
       </el-form>
-      <template #footer><el-button @click="scheduleDialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="addAppointment">创建安排</el-button></template>
+      <div class="schedule-preview" :class="{ invalid: scheduledCount > remainingToSchedule }">
+        <div><span>本次将生成</span><strong>{{ scheduledCount }} 次服务</strong></div>
+        <div><span>当前还可安排</span><strong>{{ remainingToSchedule }} 次</strong></div>
+      </div>
+      <el-alert
+        v-if="scheduledCount > remainingToSchedule"
+        title="选择的日期超过订单剩余可安排次数，请缩短日期范围或减少服务日。"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="schedule-warning"
+      />
+      <template #footer>
+        <el-button @click="scheduleDialog = false">取消</el-button>
+        <el-button type="primary" :loading="saving" :disabled="scheduledCount === 0 || scheduledCount > remainingToSchedule" @click="addAppointment">确认批量安排</el-button>
+      </template>
     </el-dialog>
   </main>
 </template>
@@ -219,6 +322,16 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .report-summary p { color: var(--muted); margin: 5px 0 0; }
 .cancel-info { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #925c26; }
 .cancel-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.schedule-date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.weekday-group { display: flex; flex-wrap: wrap; }
+.schedule-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; padding: 14px; border-radius: 13px; background: #f0f8f3; }
+.schedule-preview > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.schedule-preview span { color: var(--muted); font-size: 12px; }
+.schedule-preview strong { color: var(--brand-dark); font-size: 18px; }
+.schedule-preview.invalid { background: #fff5e8; }
+.schedule-preview.invalid strong { color: #c96a17; }
+.schedule-warning { margin-top: 12px; }
 @media (max-width: 700px) { .action-bar { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 600px) { .schedule-date-grid, .schedule-preview { grid-template-columns: 1fr; } }
 </style>
 

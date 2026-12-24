@@ -5,6 +5,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 public final class Requests {
@@ -63,6 +65,14 @@ public final class Requests {
     public record Appointment(
             @NotNull LocalDateTime startAt,
             @NotNull LocalDateTime endAt
+    ) {}
+
+    public record BatchAppointment(
+            @NotNull LocalDate startDate,
+            @NotNull LocalDate endDate,
+            @NotNull LocalTime startTime,
+            @NotNull LocalTime endTime,
+            @NotEmpty List<@Min(1) @Max(7) Integer> weekdays
     ) {}
 
     public record Plan(

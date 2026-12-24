@@ -11,8 +11,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class LessonService {
@@ -91,6 +96,80 @@ public class LessonService {
         notificationService.send(order.getParentId(), "服务时间已安排",
                 "订单 #" + orderId + " 已新增一次服务安排。", "ORDER", orderId);
         return view(appointment);
+    }
+
+    @Transactional
+    public ViewModels.BatchAppointmentResult createAppointments(
+            Long adminId,
+            Long orderId,
+            Requests.BatchAppointment request
+    ) {
+        CompanionOrder order = requireOrder(orderId);
+        if (order.getStatus() != Enums.OrderStatus.ACTIVE) {
+            throw BusinessException.conflict("只有进行中的订单可以安排服务");
+        }
+        if (request.endDate().isBefore(request.startDate())) {
+            throw BusinessException.badRequest("结束日期不能早于开始日期");
+        }
+        long rangeDays = ChronoUnit.DAYS.between(request.startDate(), request.endDate()) + 1;
+        if (rangeDays > 366) throw BusinessException.badRequest("单次批量排课范围不能超过一年");
+        if (!request.endTime().isAfter(request.startTime())) {
+            throw BusinessException.badRequest("每天结束时间必须晚于开始时间");
+        }
+        Set<Integer> weekdays = new HashSet<>(request.weekdays());
+        List<LocalDate> dates = new ArrayList<>();
+        for (LocalDate date = request.startDate(); !date.isAfter(request.endDate()); date = date.plusDays(1)) {
+            if (weekdays.contains(date.getDayOfWeek().getValue())) dates.add(date);
+        }
+        if (dates.isEmpty()) throw BusinessException.badRequest("所选日期范围内没有符合星期条件的服务日期");
+
+        long planned = appointmentMapper.selectCount(new LambdaQueryWrapper<LessonAppointment>()
+                .eq(LessonAppointment::getOrderId, orderId)
+                .in(LessonAppointment::getStatus,
+                        Enums.AppointmentStatus.SCHEDULED, Enums.AppointmentStatus.IN_PROGRESS));
+        long remaining = order.getTotalSessions() - order.getCompletedSessions() - planned;
+        if (dates.size() > remaining) {
+            throw BusinessException.conflict("订单剩余可安排 " + Math.max(remaining, 0)
+                    + " 次，本次选择了 " + dates.size() + " 个服务日期");
+        }
+
+        List<LessonAppointment> existing = appointmentMapper.selectList(new LambdaQueryWrapper<LessonAppointment>()
+                .eq(LessonAppointment::getTutorId, order.getTutorId())
+                .in(LessonAppointment::getStatus,
+                        Enums.AppointmentStatus.SCHEDULED, Enums.AppointmentStatus.IN_PROGRESS));
+        LocalDateTime now = LocalDateTime.now();
+        for (LocalDate date : dates) {
+            LocalDateTime start = date.atTime(request.startTime());
+            LocalDateTime end = date.atTime(request.endTime());
+            boolean conflict = existing.stream().anyMatch(item ->
+                    item.getStartAt().isBefore(end) && item.getEndAt().isAfter(start));
+            if (conflict) {
+                throw BusinessException.conflict(date + " " + request.startTime() + "-" + request.endTime()
+                        + " 与该老师已有服务冲突");
+            }
+        }
+
+        List<ViewModels.Appointment> created = new ArrayList<>();
+        for (LocalDate date : dates) {
+            LessonAppointment appointment = new LessonAppointment();
+            appointment.setOrderId(orderId);
+            appointment.setTutorId(order.getTutorId());
+            appointment.setStartAt(date.atTime(request.startTime()));
+            appointment.setEndAt(date.atTime(request.endTime()));
+            appointment.setStatus(Enums.AppointmentStatus.SCHEDULED);
+            appointment.setCreatedAt(now);
+            appointmentMapper.insert(appointment);
+            created.add(view(appointment));
+        }
+        TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
+        if (tutor != null) {
+            notificationService.send(tutor.getUserId(), "新增批量服务安排",
+                    "订单 #" + orderId + " 已一次性安排 " + created.size() + " 次服务，请查看服务计划。",
+                    "ORDER", orderId);
+        }
+        notificationService.send(order.getParentId(), "服务时间已批量安排",
+                "订单 #" + orderId + " 已安排 " + created.size() + " 次服务。", "ORDER", orderId);
+        return new ViewModels.BatchAppointmentResult(created.size(), created);
     }
 
     @Transactional
