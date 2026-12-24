@@ -146,26 +146,38 @@ class WorkflowServiceTest {
                 admin.getId(), created.summary().id(),
                 new Requests.Appointment(farStart, farStart.plusHours(1))
         );
-        ViewModels.Appointment cancelled = lessonService.requestCancellation(
-                parentAuth.user().id(), Enums.Role.PARENT, farAppointment.id(),
-                new Requests.Cancellation("临时有事")
+        ViewModels.Appointment requested = lessonService.requestCancellation(
+                tutorAuth.user().id(), Enums.Role.TUTOR, farAppointment.id(),
+                new Requests.Cancellation("陪伴师临时有事")
         );
-        assertThat(cancelled.status()).isEqualTo(Enums.AppointmentStatus.CANCELLED);
+        assertThat(requested.status()).isEqualTo(Enums.AppointmentStatus.CANCEL_REVIEW);
+        assertThat(lessonService.cancelReviews())
+                .anyMatch(item -> item.appointmentId().equals(farAppointment.id()));
+        assertThatThrownBy(() -> lessonService.resolveCancellation(
+                admin.getId(), farAppointment.id(),
+                new Requests.ResolveCancellation("MARK_MISSED", "旧规则已禁用")
+        )).isInstanceOf(BusinessException.class);
+        ViewModels.Appointment reviewed = lessonService.resolveCancellation(
+                admin.getId(), farAppointment.id(),
+                new Requests.ResolveCancellation("CANCEL", "同意取消，本次不计次")
+        );
+        assertThat(reviewed.status()).isEqualTo(Enums.AppointmentStatus.CANCELLED);
 
         LocalDateTime nearStart = LocalDateTime.now().plusHours(12);
         ViewModels.Appointment nearAppointment = lessonService.createAppointment(
                 admin.getId(), created.summary().id(),
                 new Requests.Appointment(nearStart, nearStart.plusHours(1))
         );
-        ViewModels.Appointment review = lessonService.requestCancellation(
+        assertThatThrownBy(() -> lessonService.requestCancellation(
                 parentAuth.user().id(), Enums.Role.PARENT, nearAppointment.id(),
-                new Requests.Cancellation("临期生病")
+                new Requests.Cancellation("家长不能直接取消")
+        )).isInstanceOf(BusinessException.class);
+        ViewModels.Appointment adminCancelled = lessonService.adminCancelAppointment(
+                admin.getId(), nearAppointment.id(),
+                new Requests.Cancellation("管理员确认取消")
         );
-        assertThat(review.status()).isEqualTo(Enums.AppointmentStatus.CANCEL_REVIEW);
-        assertThat(lessonService.cancelReviews())
-                .anyMatch(item -> item.appointmentId().equals(nearAppointment.id()));
-        lessonService.resolveCancellation(admin.getId(), nearAppointment.id(),
-                new Requests.ResolveCancellation("CANCEL", "确认临期取消，不扣次"));
+        assertThat(adminCancelled.status()).isEqualTo(Enums.AppointmentStatus.CANCELLED);
+        assertThat(orderService.requireOrder(created.summary().id()).getCompletedSessions()).isZero();
 
         LocalDateTime start = LocalDateTime.now().minusMinutes(10);
         ViewModels.Appointment appointment = lessonService.createAppointment(

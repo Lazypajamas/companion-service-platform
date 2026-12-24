@@ -335,17 +335,12 @@ public class OrderService {
             Requests.CancelOrder request
     ) {
         CompanionOrder order = requireOrder(orderId);
-        if (actorRole == Enums.Role.PARENT) {
-            if (!order.getParentId().equals(userId)) throw BusinessException.notFound("订单不存在");
-            if (order.getStatus() == Enums.OrderStatus.ACTIVE || order.getStatus() == Enums.OrderStatus.COMPLETED) {
-                throw BusinessException.conflict("已开始服务的订单请按服务记录申请取消");
-            }
-        } else if (actorRole == Enums.Role.ADMIN) {
+        if (actorRole == Enums.Role.ADMIN) {
             if (order.getStatus() == Enums.OrderStatus.COMPLETED || order.getStatus() == Enums.OrderStatus.CANCELLED) {
                 throw BusinessException.conflict("当前订单不能取消");
             }
         } else {
-            throw BusinessException.forbidden("当前角色不能取消订单");
+            throw BusinessException.forbidden("只有管理员可以取消订单");
         }
         long inProgress = appointmentMapper.selectCount(new LambdaQueryWrapper<LessonAppointment>()
                 .eq(LessonAppointment::getOrderId, orderId)

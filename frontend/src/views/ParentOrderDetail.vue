@@ -40,28 +40,6 @@ async function sendFeedback(appointment: Appointment) {
   await load()
 }
 
-async function requestCancel(appointment: Appointment) {
-  const result = await ElMessageBox.prompt('请填写取消原因。距离服务开始不足 24 小时时，管理员会进行审核。', '申请取消服务', {
-    confirmButtonText: '提交申请',
-    cancelButtonText: '返回',
-    inputValidator: (value) => Boolean(value?.trim()) || '请填写取消原因'
-  })
-  await api.post(`/parent/appointments/${appointment.id}/cancel`, { reason: result.value })
-  ElMessage.success('取消申请已提交')
-  await load()
-}
-
-async function cancelOrder() {
-  const result = await ElMessageBox.prompt('请填写取消整个服务需求的原因。', '取消服务订单', {
-    confirmButtonText: '确认取消',
-    cancelButtonText: '返回',
-    inputValidator: (value) => Boolean(value?.trim()) || '请填写取消原因'
-  })
-  await api.post(`/parent/orders/${route.params.id}/cancel`, { reason: result.value })
-  ElMessage.success('订单已取消')
-  await load()
-}
-
 onMounted(load)
 </script>
 
@@ -76,12 +54,6 @@ onMounted(load)
           <p class="page-subtitle">{{ detail.summary.childName }} · {{ gradeText[detail.summary.gradeBand] }} · {{ modeText[detail.summary.lessonMode] }}</p>
         </div>
         <div class="head-actions">
-          <el-button
-            v-if="['SUBMITTED', 'RECRUITING', 'PARENT_SELECTING'].includes(detail.summary.status)"
-            type="danger"
-            plain
-            @click="cancelOrder"
-          >取消订单</el-button>
           <el-tag size="large" type="success">{{ statusText[detail.summary.status] }}</el-tag>
         </div>
       </header>
@@ -166,10 +138,6 @@ onMounted(load)
               <div><b>亮点</b><p>{{ appointment.report.highlights || '未填写' }}</p></div>
               <div><b>需要关注</b><p>{{ appointment.report.problems || '未填写' }}</p></div>
               <div><b>下次计划</b><p>{{ appointment.report.nextPlan || '未填写' }}</p></div>
-            </div>
-            <div v-if="appointment.status === 'SCHEDULED'" class="feedback-box">
-              <span class="muted">如需取消，请提前提交申请。</span>
-              <el-button type="danger" plain @click="requestCancel(appointment)">申请取消</el-button>
             </div>
             <div v-if="appointment.status === 'COMPLETED'" class="feedback-box">
               <p v-if="appointment.parentFeedback"><b>我的反馈：</b>{{ appointment.parentFeedback }}</p>

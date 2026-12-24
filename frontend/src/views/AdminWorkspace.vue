@@ -111,12 +111,12 @@ async function submitReview() {
   }
 }
 
-async function resolveCancel(item: CancelReview, action: 'CANCEL' | 'MARK_MISSED') {
-  const note = action === 'CANCEL' ? '同意取消，本次不计次' : '按缺席处理，本次计入服务次数'
+async function resolveCancel(item: CancelReview) {
+  const note = '同意取消，本次不计服务次数'
   await ElMessageBox.confirm(`${item.childName} · ${formatDate(item.startAt)}\n${note}。`, '处理取消申请', {
     type: 'warning'
   })
-  await api.post(`/admin/appointments/${item.appointmentId}/resolve-cancel`, { action, note })
+  await api.post(`/admin/appointments/${item.appointmentId}/resolve-cancel`, { action: 'CANCEL', note })
   ElMessage.success('取消申请已处理')
   await load()
 }
@@ -309,10 +309,9 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
             <el-table-column prop="tutorName" label="陪伴师" min-width="100" />
             <el-table-column label="服务时间" min-width="180"><template #default="{ row }">{{ formatDate(row.startAt) }} 至 {{ formatDate(row.endAt) }}</template></el-table-column>
             <el-table-column prop="reason" label="取消原因" min-width="180" show-overflow-tooltip />
-            <el-table-column label="处理" width="220">
+            <el-table-column label="处理" width="130">
               <template #default="{ row }">
-                <el-button size="small" type="danger" plain @click="resolveCancel(row, 'MARK_MISSED')">按缺席扣次</el-button>
-                <el-button size="small" type="primary" @click="resolveCancel(row, 'CANCEL')">同意取消</el-button>
+                <el-button size="small" type="primary" @click="resolveCancel(row)">同意取消</el-button>
               </template>
             </el-table-column>
           </el-table>

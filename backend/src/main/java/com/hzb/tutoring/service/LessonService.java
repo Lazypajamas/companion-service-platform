@@ -262,47 +262,27 @@ public class LessonService {
         LessonAppointment appointment = appointmentMapper.selectById(appointmentId);
         if (appointment == null) throw BusinessException.notFound("服务记录不存在");
         CompanionOrder order = requireOrder(appointment.getOrderId());
-        if (actorRole == Enums.Role.PARENT && !order.getParentId().equals(userId)) {
+        if (actorRole != Enums.Role.TUTOR) {
+            throw BusinessException.forbidden("只有陪伴师可以发起取消申请");
+        }
+        TutorProfile tutor = profileService.requireTutorByUser(userId);
+        if (!appointment.getTutorId().equals(tutor.getId())) {
             throw BusinessException.notFound("服务记录不存在");
-        }
-        if (actorRole == Enums.Role.TUTOR) {
-            TutorProfile tutor = profileService.requireTutorByUser(userId);
-            if (!appointment.getTutorId().equals(tutor.getId())) {
-                throw BusinessException.notFound("服务记录不存在");
-            }
-        }
-        if (actorRole != Enums.Role.PARENT && actorRole != Enums.Role.TUTOR) {
-            throw BusinessException.forbidden("当前角色不能申请取消服务");
         }
         if (appointment.getStatus() != Enums.AppointmentStatus.SCHEDULED) {
             throw BusinessException.conflict("当前服务状态不能申请取消");
         }
-        LocalDateTime now = LocalDateTime.now();
-        boolean requiresReview = now.isAfter(appointment.getStartAt().minusHours(24));
         appointment.setCancellationReason(request.reason().trim());
-        appointment.setStatus(requiresReview
-                ? Enums.AppointmentStatus.CANCEL_REVIEW
-                : Enums.AppointmentStatus.CANCELLED);
+        appointment.setStatus(Enums.AppointmentStatus.CANCEL_REVIEW);
         appointmentMapper.updateById(appointment);
-        event(order.getId(), userId, requiresReview ? "REQUEST_CANCEL_REVIEW" : "CANCEL_APPOINTMENT",
-                request.reason().trim());
+        event(order.getId(), userId, "REQUEST_CANCEL_REVIEW", request.reason().trim());
 
         String actorName = userMapper.selectById(userId).getDisplayName();
-        if (requiresReview) {
-            notificationService.send(order.getParentId(), "取消申请待审核",
-                    actorName + " 申请取消订单 #" + order.getId() + " 的一次服务，等待管理员处理。",
-                    "ORDER", order.getId());
-            TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
-            if (tutor != null) {
-                notificationService.send(tutor.getUserId(), "取消申请待审核",
-                        actorName + " 申请取消订单 #" + order.getId() + " 的一次服务。", "ORDER", order.getId());
-            }
-            notifyAdmins("临期取消待处理", "订单 #" + order.getId()
-                    + " 有距离服务开始不足 24 小时的取消申请。", order.getId());
-        } else {
-            notifyCounterpart(order, userId, "服务已取消",
-                    actorName + " 取消了订单 #" + order.getId() + " 的一次服务。");
-        }
+        notificationService.send(order.getParentId(), "陪伴师申请取消服务",
+                actorName + " 申请取消订单 #" + order.getId() + " 的一次服务，等待管理员处理。",
+                "ORDER", order.getId());
+        notifyAdmins("陪伴师取消申请待处理", "订单 #" + order.getId()
+                + " 有一次服务取消申请：" + request.reason().trim(), order.getId());
         return view(appointment);
     }
 
@@ -318,30 +298,47 @@ public class LessonService {
             throw BusinessException.conflict("该服务没有待处理的取消申请");
         }
         CompanionOrder order = requireOrder(appointment.getOrderId());
-        if ("CANCEL".equals(request.action())) {
-            appointment.setStatus(Enums.AppointmentStatus.CANCELLED);
-        } else if ("MARK_MISSED".equals(request.action())) {
-            appointment.setStatus(Enums.AppointmentStatus.MISSED);
-            order.setCompletedSessions(order.getCompletedSessions() + 1);
-            if (order.getCompletedSessions() >= order.getTotalSessions()) {
-                order.setStatus(Enums.OrderStatus.COMPLETED);
-            }
-            order.setUpdatedAt(LocalDateTime.now());
-            orderMapper.updateById(order);
-        } else {
-            throw BusinessException.badRequest("管理员处理动作只能是 CANCEL 或 MARK_MISSED");
+        if (!"CANCEL".equals(request.action())) {
+            throw BusinessException.badRequest("取消申请只能按不扣次取消处理");
         }
+        appointment.setStatus(Enums.AppointmentStatus.CANCELLED);
         appointment.setAdminResolution(request.note() == null ? "" : request.note().trim());
         appointmentMapper.updateById(appointment);
-        event(order.getId(), adminId,
-                "CANCEL".equals(request.action()) ? "ADMIN_APPROVE_CANCEL" : "ADMIN_MARK_MISSED",
-                appointment.getAdminResolution());
+        event(order.getId(), adminId, "ADMIN_APPROVE_CANCEL", appointment.getAdminResolution());
         notificationService.send(order.getParentId(), "取消申请已处理",
-                "订单 #" + order.getId() + " 的取消申请已由管理员处理。", "ORDER", order.getId());
+                "订单 #" + order.getId() + " 的取消申请已通过，本次不计服务次数。", "ORDER", order.getId());
         TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
         if (tutor != null) {
             notificationService.send(tutor.getUserId(), "取消申请已处理",
-                    "订单 #" + order.getId() + " 的取消申请已由管理员处理。", "ORDER", order.getId());
+                    "订单 #" + order.getId() + " 的取消申请已通过，本次不计服务次数。", "ORDER", order.getId());
+        }
+        return view(appointment);
+    }
+
+    @Transactional
+    public ViewModels.Appointment adminCancelAppointment(
+            Long adminId,
+            Long appointmentId,
+            Requests.Cancellation request
+    ) {
+        LessonAppointment appointment = appointmentMapper.selectById(appointmentId);
+        if (appointment == null) throw BusinessException.notFound("服务记录不存在");
+        if (appointment.getStatus() != Enums.AppointmentStatus.SCHEDULED
+                && appointment.getStatus() != Enums.AppointmentStatus.CANCEL_REVIEW) {
+            throw BusinessException.conflict("当前服务不能由管理员直接取消");
+        }
+        CompanionOrder order = requireOrder(appointment.getOrderId());
+        appointment.setStatus(Enums.AppointmentStatus.CANCELLED);
+        appointment.setCancellationReason(request.reason().trim());
+        appointment.setAdminResolution("管理员取消，本次不计服务次数");
+        appointmentMapper.updateById(appointment);
+        event(order.getId(), adminId, "ADMIN_CANCEL_APPOINTMENT", request.reason().trim());
+        notificationService.send(order.getParentId(), "服务已由管理员取消",
+                "订单 #" + order.getId() + " 的一次服务已取消，本次不计服务次数。", "ORDER", order.getId());
+        TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
+        if (tutor != null) {
+            notificationService.send(tutor.getUserId(), "服务已由管理员取消",
+                    "订单 #" + order.getId() + " 的一次服务已取消。", "ORDER", order.getId());
         }
         return view(appointment);
     }

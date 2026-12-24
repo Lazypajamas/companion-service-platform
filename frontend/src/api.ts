@@ -49,7 +49,6 @@ export const statusText: Record<string, string> = {
   SCHEDULED: '待打卡',
   IN_PROGRESS: '服务中',
   CANCEL_REVIEW: '取消待审核',
-  MISSED: '未完成',
   PENDING: '待审核',
   APPROVED: '已通过',
   REJECTED: '已驳回'

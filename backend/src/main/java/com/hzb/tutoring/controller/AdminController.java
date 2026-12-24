@@ -139,6 +139,15 @@ public class AdminController {
         return ApiResponse.ok(lessonService.resolveCancellation(user.id(), id, request));
     }
 
+    @PostMapping("/appointments/{id}/cancel")
+    public ApiResponse<ViewModels.Appointment> cancelAppointment(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id,
+            @Valid @RequestBody Requests.Cancellation request
+    ) {
+        return ApiResponse.ok(lessonService.adminCancelAppointment(user.id(), id, request));
+    }
+
     @GetMapping("/cancel-reviews")
     public ApiResponse<List<ViewModels.CancelReview>> cancelReviews() {
         return ApiResponse.ok(lessonService.cancelReviews());

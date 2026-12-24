@@ -136,11 +136,22 @@ async function addAppointment() {
   }
 }
 
-async function resolveCancellation(appointmentId: number, action: 'CANCEL' | 'MARK_MISSED') {
-  const note = action === 'CANCEL' ? '同意取消，本次不计次' : '按缺席处理，本次计入服务次数'
+async function resolveCancellation(appointmentId: number) {
+  const note = '同意取消，本次不计服务次数'
   await ElMessageBox.confirm(note + '。确认继续吗？', '处理取消申请', { type: 'warning' })
-  await api.post(`/admin/appointments/${appointmentId}/resolve-cancel`, { action, note })
+  await api.post(`/admin/appointments/${appointmentId}/resolve-cancel`, { action: 'CANCEL', note })
   ElMessage.success('取消申请已处理')
+  await load()
+}
+
+async function adminCancelAppointment(appointmentId: number) {
+  const result = await ElMessageBox.prompt('请填写取消本次服务的原因。取消后不会扣除服务次数。', '取消本次服务', {
+    confirmButtonText: '确认取消',
+    cancelButtonText: '返回',
+    inputValidator: (value) => Boolean(value?.trim()) || '请填写取消原因'
+  })
+  await api.post(`/admin/appointments/${appointmentId}/cancel`, { reason: result.value })
+  ElMessage.success('本次服务已取消，未扣减服务次数')
   await load()
 }
 
@@ -245,8 +256,10 @@ onMounted(load)
             <div class="time-row"><span>开始打卡：{{ formatDate(appointment.checkInAt) }}</span><span>结束打卡：{{ formatDate(appointment.checkOutAt) }}</span></div>
             <div v-if="appointment.cancellationReason" class="cancel-info"><b>取消原因：</b>{{ appointment.cancellationReason }}</div>
             <div v-if="appointment.status === 'CANCEL_REVIEW'" class="cancel-actions">
-              <el-button type="danger" plain @click="resolveCancellation(appointment.id, 'MARK_MISSED')">按缺席扣次</el-button>
-              <el-button type="primary" @click="resolveCancellation(appointment.id, 'CANCEL')">同意取消</el-button>
+              <el-button type="primary" @click="resolveCancellation(appointment.id)">同意取消</el-button>
+            </div>
+            <div v-if="appointment.status === 'SCHEDULED'" class="cancel-actions">
+              <el-button type="danger" plain @click="adminCancelAppointment(appointment.id)">取消本次服务</el-button>
             </div>
             <div v-if="appointment.report" class="report-summary"><b>成长记录</b><p>{{ appointment.report.studyCompletion }}</p></div>
             <div v-if="appointment.status === 'COMPLETED'" class="admin-feedback-card" :class="{ pending: !appointment.parentFeedback }">

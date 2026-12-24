@@ -45,7 +45,7 @@ async function checkIn(appointment: Appointment) {
 }
 
 async function requestCancel(appointment: Appointment) {
-  const result = await ElMessageBox.prompt('请填写取消原因。距离服务开始不足 24 小时时，管理员会进行审核。', '申请取消服务', {
+  const result = await ElMessageBox.prompt('请填写申请取消的原因。提交后由管理员审核，取消不会扣除服务次数。', '申请取消服务', {
     confirmButtonText: '提交申请',
     cancelButtonText: '返回',
     inputValidator: (value) => Boolean(value?.trim()) || '请填写取消原因'
