@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useRoute } from 'vue-router'
 import { watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { CircleCheck, Clock, List, Tickets, User, WarningFilled } from '@element-plus/icons-vue'
 import { api, formatDate, gradeText, serviceText, statusText } from '../api'
 import type { CancelReview, Dashboard, OrderSummary, StudentDetail, StudentListItem, TutorProfile } from '../types'
 
@@ -190,24 +191,31 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
 
     <section v-if="tab === 'home'" class="grid stats admin-stats">
       <div class="card stat-card all-orders" :class="{ active: dashboardSelection === 'ALL' }" @click="filterOrders('ALL')">
+        <div class="stat-icon"><el-icon><List /></el-icon></div>
         <span class="soft-label">全部订单</span><div class="value">{{ dashboard.totalOrders }}</div><small>点击查看全部</small>
       </div>
       <div class="card stat-card pending-orders" :class="{ active: dashboardSelection === 'SUBMITTED' }" @click="filterOrders('SUBMITTED')">
+        <div class="stat-icon stat-icon--warm"><el-icon><Tickets /></el-icon></div>
         <span class="soft-label">待审核订单</span><div class="value">{{ orders.filter(o => o.status === 'SUBMITTED').length }}</div><small>点击进入订单审核</small>
       </div>
       <div class="card stat-card" :class="{ active: dashboardSelection === 'RECRUITING' }" @click="filterOrders('RECRUITING')">
+        <div class="stat-icon"><el-icon><Tickets /></el-icon></div>
         <span class="soft-label">招募中</span><div class="value">{{ orders.filter(o => o.status === 'RECRUITING').length }}</div><small>点击筛选招募订单</small>
       </div>
       <div class="card stat-card" :class="{ active: dashboardSelection === 'ACTIVE' }" @click="filterOrders('ACTIVE')">
+        <div class="stat-icon"><el-icon><Clock /></el-icon></div>
         <span class="soft-label">进行中的服务</span><div class="value">{{ orders.filter(o => o.status === 'ACTIVE').length }}</div><small>点击筛选服务中订单</small>
       </div>
       <div class="card stat-card" :class="{ active: dashboardSelection === 'TUTORS' }" @click="openTutorQueue">
+        <div class="stat-icon"><el-icon><User /></el-icon></div>
         <span class="soft-label">待审核陪伴师</span><div class="value">{{ dashboard.pendingTutors }}</div><small>点击进入审核列表</small>
       </div>
       <div class="card stat-card" :class="{ active: dashboardSelection === 'CANCEL' }" @click="openCancelQueue">
+        <div class="stat-icon stat-icon--warm"><el-icon><WarningFilled /></el-icon></div>
         <span class="soft-label">待处理取消</span><div class="value">{{ cancelReviews.length }}</div><small>点击进入取消审核</small>
       </div>
       <div class="card stat-card" :class="{ active: dashboardSelection === 'COMPLETED' }" @click="filterOrders('COMPLETED')">
+        <div class="stat-icon"><el-icon><CircleCheck /></el-icon></div>
         <span class="soft-label">已完成订单</span><div class="value">{{ completedOrderCount }}</div><small>累计完成 {{ dashboard.completedSessions }} 次服务</small>
       </div>
     </section>

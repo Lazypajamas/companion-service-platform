@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import { CircleCheck, Clock, Plus, Tickets } from '@element-plus/icons-vue'
 import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Child, Dashboard, GradeBand, OrderSummary, ServiceType } from '../types'
 
@@ -186,9 +186,18 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
     </div>
 
     <section v-if="tab === 'home'" class="grid grid-3 stats">
-      <div class="card stat-card" @click="selectTab('orders', 'ALL')"><span class="soft-label">服务订单</span><div class="value">{{ dashboard.totalOrders }}</div><small>点击查看我的订单</small></div>
-      <div class="card stat-card" @click="selectTab('orders', 'ACTIVE')"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div><small>点击查看进行中订单</small></div>
-      <div class="card stat-card" @click="selectTab('orders', 'COMPLETED')"><span class="soft-label">已经完成的陪伴</span><div class="value">{{ dashboard.completedSessions }}</div><small>点击查看已完成订单</small></div>
+      <div class="card stat-card" @click="selectTab('orders', 'ALL')">
+        <div class="stat-icon"><el-icon><Tickets /></el-icon></div>
+        <span class="soft-label">服务订单</span><div class="value">{{ dashboard.totalOrders }}</div><small>点击查看我的订单</small>
+      </div>
+      <div class="card stat-card" @click="selectTab('orders', 'ACTIVE')">
+        <div class="stat-icon stat-icon--warm"><el-icon><Clock /></el-icon></div>
+        <span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div><small>点击查看进行中订单</small>
+      </div>
+      <div class="card stat-card" @click="selectTab('orders', 'COMPLETED')">
+        <div class="stat-icon"><el-icon><CircleCheck /></el-icon></div>
+        <span class="soft-label">已经完成的陪伴</span><div class="value">{{ dashboard.completedSessions }}</div><small>点击查看已完成订单</small>
+      </div>
     </section>
 
     <section v-if="tab === 'children'">
