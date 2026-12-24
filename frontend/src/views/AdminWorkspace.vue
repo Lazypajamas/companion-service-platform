@@ -241,7 +241,7 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
             <h2>教师列表</h2>
             <span class="muted">待审核 {{ tutors.filter(t => t.approvalStatus === 'PENDING').length }} 人</span>
           </div>
-          <el-table :data="tutors" style="width:100%">
+          <el-table :data="tutors" style="width:100%" class="clickable-table" @row-click="openTutorDetail">
             <el-table-column label="教师" min-width="150">
               <template #default="{ row }">
                 <div class="teacher-cell">
@@ -264,13 +264,12 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
               </template>
             </el-table-column>
             <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.approvalStatus)">{{ statusText[row.approvalStatus] }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="260">
+            <el-table-column label="操作" width="180">
               <template #default="{ row }">
                 <div class="table-actions">
-                  <el-button size="small" @click="openTutorDetail(row)">查看详情</el-button>
                   <template v-if="row.approvalStatus !== 'APPROVED'">
-                    <el-button size="small" type="primary" @click="openReview(row, 'APPROVED')">通过</el-button>
-                    <el-button size="small" type="danger" plain @click="openReview(row, 'REJECTED')">驳回</el-button>
+                    <el-button size="small" type="primary" @click.stop="openReview(row, 'APPROVED')">通过</el-button>
+                    <el-button size="small" type="danger" plain @click.stop="openReview(row, 'REJECTED')">驳回</el-button>
                   </template>
                   <span v-else class="muted small">已认证</span>
                 </div>
