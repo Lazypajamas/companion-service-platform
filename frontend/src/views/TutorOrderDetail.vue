@@ -181,7 +181,7 @@ onMounted(load)
       </section>
     </template>
 
-    <el-dialog v-model="planDialog" title="成长计划" width="680px">
+    <el-dialog v-model="planDialog" append-to-body title="成长计划" width="680px">
       <el-form label-position="top">
         <el-form-item label="总体目标"><el-input v-model="planForm.overallGoal" placeholder="例如：建立稳定的作业节奏与英语阅读信心" /></el-form-item>
         <el-form-item label="阶段计划"><el-input v-model="planForm.phasePlan" type="textarea" :rows="8" placeholder="按阶段描述关注重点、练习方法和观察指标" /></el-form-item>
@@ -189,7 +189,7 @@ onMounted(load)
       <template #footer><el-button @click="planDialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="savePlan">保存计划</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="reportDialog" title="结束打卡与成长记录" width="760px">
+    <el-dialog v-model="reportDialog" append-to-body title="结束打卡与成长记录" width="760px">
       <p class="muted">这些内容将以结构化记录呈现给家长，代替微信群中的长文本总结。</p>
       <el-form label-position="top" class="report-form">
         <el-form-item label="学习完成情况 *"><el-input v-model="reportForm.studyCompletion" type="textarea" :rows="3" placeholder="完成了哪些学习任务，正确率或表现如何" /></el-form-item>

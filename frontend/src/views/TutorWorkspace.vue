@@ -202,7 +202,7 @@ onMounted(load)
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="applyDialog" title="申请接单" width="560px">
+    <el-dialog v-model="applyDialog" append-to-body title="申请接单" width="560px">
       <p class="muted">向管理员说明你为什么适合这个订单。家长最终只会看到入围候选人的说明。</p>
       <el-input v-model="applyMessage" type="textarea" :rows="5" />
       <template #footer><el-button @click="applyDialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="submitApply">提交报名</el-button></template>

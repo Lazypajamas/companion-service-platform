@@ -291,13 +291,13 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="reviewDialog" :title="reviewForm.status === 'APPROVED' ? '通过陪伴师审核' : '驳回陪伴师资料'" width="520px">
+    <el-dialog v-model="reviewDialog" append-to-body :title="reviewForm.status === 'APPROVED' ? '通过陪伴师审核' : '驳回陪伴师资料'" width="520px">
       <p class="muted">{{ currentTutor?.displayName }} · {{ currentTutor?.education }}</p>
       <el-input v-model="reviewForm.note" type="textarea" :rows="3" :placeholder="reviewForm.status === 'APPROVED' ? '审核备注（可选）' : '请填写需要修改的内容'" />
       <template #footer><el-button @click="reviewDialog = false">取消</el-button><el-button :type="reviewForm.status === 'APPROVED' ? 'primary' : 'danger'" :loading="saving" @click="submitReview">确认</el-button></template>
     </el-dialog>
 
-    <el-drawer v-model="detailDrawer" title="教师详情" size="560px">
+    <el-drawer v-model="detailDrawer" append-to-body title="教师详情" size="560px">
       <template v-if="selectedTutor">
         <div class="teacher-detail-head">
           <div class="detail-avatar">{{ selectedTutor.displayName.slice(0, 1) }}</div>
@@ -339,7 +339,7 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
       </template>
     </el-drawer>
 
-    <el-drawer v-model="studentDrawer" title="学生详情" size="620px">
+    <el-drawer v-model="studentDrawer" append-to-body title="学生详情" size="620px">
       <div v-loading="studentLoading" class="student-detail">
         <template v-if="studentDetail">
           <div class="student-detail-head">

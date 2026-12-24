@@ -184,7 +184,7 @@ onMounted(load)
       </section>
     </template>
 
-    <el-dialog v-model="scheduleDialog" title="安排服务时间" width="560px">
+    <el-dialog v-model="scheduleDialog" append-to-body title="安排服务时间" width="560px">
       <el-form label-position="top">
         <el-form-item label="开始时间"><el-date-picker v-model="scheduleForm.startAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width:100%" /></el-form-item>
         <el-form-item label="结束时间"><el-date-picker v-model="scheduleForm.endAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width:100%" /></el-form-item>

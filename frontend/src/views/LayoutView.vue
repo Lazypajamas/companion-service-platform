@@ -142,7 +142,7 @@ onBeforeUnmount(() => socket?.close())
       </header>
       <router-view />
     </div>
-    <el-drawer v-model="drawer" title="消息中心" size="420px">
+    <el-drawer v-model="drawer" append-to-body title="消息中心" size="420px">
       <div v-if="notifications.length === 0" class="empty">暂时没有消息</div>
       <div v-for="item in notifications" :key="item.id" class="notice notice-clickable" @click="openRelated(item)">
         <div class="notice-head"><strong>{{ item.title }}</strong><span>{{ formatDate(item.createdAt) }}</span></div>

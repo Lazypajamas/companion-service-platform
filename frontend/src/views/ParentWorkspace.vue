@@ -197,7 +197,7 @@ onMounted(load)
       <div v-else class="card empty">还没有服务订单。</div>
     </section>
 
-    <el-dialog v-model="childDialog" :title="editingChildId ? '编辑孩子档案' : '添加孩子档案'" width="500px">
+    <el-dialog v-model="childDialog" append-to-body :title="editingChildId ? '编辑孩子档案' : '添加孩子档案'" width="500px">
       <el-form label-position="top">
         <el-form-item label="孩子的称呼"><el-input v-model="childForm.name" placeholder="例如：小宇" /></el-form-item>
         <el-form-item label="年级">
@@ -210,7 +210,7 @@ onMounted(load)
       <template #footer><el-button @click="childDialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="saveChild">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="orderDialog" title="发布陪伴需求" width="720px">
+    <el-dialog v-model="orderDialog" append-to-body title="发布陪伴需求" width="720px">
       <el-form label-position="top" class="order-form">
         <el-form-item label="孩子">
           <el-select v-model="orderForm.childId" style="width:100%" @change="syncGrade">
