@@ -224,7 +224,13 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
           <el-table :data="tutors" style="width:100%">
             <el-table-column label="教师" min-width="150">
               <template #default="{ row }">
-                <div class="teacher-cell"><div class="avatar">{{ row.displayName.slice(0, 1) }}</div><div><strong>{{ row.displayName }}</strong><div class="muted small">{{ row.education }}</div></div></div>
+                <div class="teacher-cell">
+                  <div class="avatar">
+                    <img v-if="row.avatarUrl" :src="row.avatarUrl" :alt="`${row.displayName}的照片`" />
+                    <span v-else>{{ row.displayName.slice(0, 1) }}</span>
+                  </div>
+                  <div><strong>{{ row.displayName }}</strong><div class="muted small">{{ row.education }}</div></div>
+                </div>
               </template>
             </el-table-column>
             <el-table-column prop="bio" label="个人介绍" min-width="240" show-overflow-tooltip />
@@ -305,7 +311,10 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
     <el-drawer v-model="detailDrawer" append-to-body title="教师详情" size="560px">
       <template v-if="selectedTutor">
         <div class="teacher-detail-head">
-          <div class="detail-avatar">{{ selectedTutor.displayName.slice(0, 1) }}</div>
+          <div class="detail-avatar">
+            <img v-if="selectedTutor.avatarUrl" :src="selectedTutor.avatarUrl" :alt="`${selectedTutor.displayName}的照片`" />
+            <span v-else>{{ selectedTutor.displayName.slice(0, 1) }}</span>
+          </div>
           <div>
             <h2>{{ selectedTutor.displayName }}</h2>
             <p>{{ selectedTutor.education }}</p>
@@ -440,6 +449,8 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 .admin-tabs :deep(.el-tabs__header) { display: none; }
 :deep(.el-table__row) { cursor: pointer; }
 .avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #dcebd1; color: var(--brand-dark); font-size: 19px; font-weight: 800; }
+.avatar, .detail-avatar { overflow: hidden; }
+.avatar img, .detail-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .cap-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
 .table-actions { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .teacher-cell { display: flex; align-items: center; gap: 11px; }

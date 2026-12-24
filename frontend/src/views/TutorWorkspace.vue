@@ -21,6 +21,8 @@ const applyDialog = ref(false)
 const applyTarget = ref<OrderSummary>()
 const applyMessage = ref('')
 const saving = ref(false)
+const uploadingPhoto = ref(false)
+const photoInput = ref<HTMLInputElement>()
 const profileForm = reactive({
   education: '',
   bio: '',
@@ -90,6 +92,38 @@ async function saveProfile() {
     await load()
   } finally {
     saving.value = false
+  }
+}
+
+function choosePhoto() {
+  photoInput.value?.click()
+}
+
+async function uploadPhoto(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    ElMessage.warning('只支持 JPG 或 PNG 图片')
+    input.value = ''
+    return
+  }
+  if (file.size > 3 * 1024 * 1024) {
+    ElMessage.warning('照片不能超过 3 MB')
+    input.value = ''
+    return
+  }
+  uploadingPhoto.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    profile.value = await api.post<any, TutorProfile>('/tutor/profile/photo', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    ElMessage.success('个人照片已更新')
+  } finally {
+    uploadingPhoto.value = false
+    input.value = ''
   }
 }
 
@@ -217,27 +251,54 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
         <div class="subpage-head">
           <div><span class="eyebrow">个人资料</span><h1 class="page-title">我的资料</h1><p class="page-subtitle">维护教学能力与个人介绍，认证后修改将直接保存。</p></div>
         </div>
-        <section class="card profile-editor">
-          <div class="section-head"><h2>陪伴师服务资料</h2><el-tag :type="tagType(profile?.approvalStatus || 'PENDING')">{{ statusText[profile?.approvalStatus || 'PENDING'] }}</el-tag></div>
-          <p v-if="profile?.reviewNote" class="review-note">审核意见：{{ profile.reviewNote }}</p>
-          <el-form label-position="top">
-            <el-form-item label="教育背景"><el-input v-model="profileForm.education" placeholder="学校、专业或相关经历" /></el-form-item>
-            <el-form-item label="个人介绍"><el-input v-model="profileForm.bio" type="textarea" :rows="4" placeholder="说明你的陪伴方式、擅长方向和沟通特点" /></el-form-item>
-          </el-form>
-          <div class="section-head capability-head"><h3>服务能力</h3><el-button :icon="Plus" @click="addCapability">添加能力</el-button></div>
-          <div class="capability-list">
-            <div v-for="(capability, index) in profileForm.capabilities" :key="index" class="capability-row">
-              <el-select v-model="capability.serviceType">
-                <el-option label="日常陪读" value="COMPANION" /><el-option label="科目补课" value="SUBJECT" />
-              </el-select>
-              <el-input v-if="capability.serviceType === 'SUBJECT'" v-model="capability.subject" placeholder="科目" />
-              <el-select v-model="capability.gradeBand"><el-option label="小学" value="PRIMARY" /><el-option label="初中" value="JUNIOR" /><el-option label="高中" value="SENIOR" /></el-select>
-              <el-select v-model="capability.lessonMode"><el-option label="线下" value="OFFLINE" /><el-option label="线上" value="ONLINE" /></el-select>
-              <el-button text type="danger" @click="profileForm.capabilities.splice(index, 1)">删除</el-button>
+        <div class="profile-layout">
+          <section class="card profile-editor">
+            <div class="section-head"><h2>陪伴师服务资料</h2><el-tag :type="tagType(profile?.approvalStatus || 'PENDING')">{{ statusText[profile?.approvalStatus || 'PENDING'] }}</el-tag></div>
+            <p v-if="profile?.reviewNote" class="review-note">审核意见：{{ profile.reviewNote }}</p>
+            <el-form label-position="top">
+              <el-form-item label="教育背景"><el-input v-model="profileForm.education" placeholder="学校、专业或相关经历" /></el-form-item>
+              <el-form-item label="个人介绍"><el-input v-model="profileForm.bio" type="textarea" :rows="5" placeholder="说明你的陪伴方式、擅长方向和沟通特点" /></el-form-item>
+            </el-form>
+            <div class="section-head capability-head"><h3>服务能力</h3><el-button :icon="Plus" @click="addCapability">添加能力</el-button></div>
+            <div class="capability-list">
+              <div v-for="(capability, index) in profileForm.capabilities" :key="index" class="capability-row">
+                <el-select v-model="capability.serviceType">
+                  <el-option label="日常陪读" value="COMPANION" /><el-option label="科目补课" value="SUBJECT" />
+                </el-select>
+                <el-input v-if="capability.serviceType === 'SUBJECT'" v-model="capability.subject" placeholder="科目" />
+                <el-select v-model="capability.gradeBand"><el-option label="小学" value="PRIMARY" /><el-option label="初中" value="JUNIOR" /><el-option label="高中" value="SENIOR" /></el-select>
+                <el-select v-model="capability.lessonMode"><el-option label="线下" value="OFFLINE" /><el-option label="线上" value="ONLINE" /></el-select>
+                <el-button text type="danger" @click="profileForm.capabilities.splice(index, 1)">删除</el-button>
+              </div>
             </div>
-          </div>
-          <el-button type="primary" :loading="saving" @click="saveProfile">{{ saveButtonText }}</el-button>
-        </section>
+            <el-button type="primary" :loading="saving" @click="saveProfile">{{ saveButtonText }}</el-button>
+          </section>
+
+          <aside class="card profile-preview">
+            <div class="preview-cover">
+              <div class="preview-avatar">
+                <img v-if="profile?.avatarUrl" :src="profile.avatarUrl" alt="陪伴师个人照片" />
+                <span v-else>{{ profile?.displayName?.slice(0, 1) || '伴' }}</span>
+              </div>
+              <span class="preview-badge">{{ profile?.approvalStatus === 'APPROVED' ? '已认证陪伴师' : '资料待审核' }}</span>
+            </div>
+            <div class="preview-body">
+              <h2>{{ profile?.displayName }}</h2>
+              <p class="preview-education">{{ profileForm.education || '填写教育背景' }}</p>
+              <p class="preview-bio">{{ profileForm.bio || '填写个人介绍，让家长和学生更了解你。' }}</p>
+              <div class="preview-capabilities">
+                <span v-for="(capability, index) in profileForm.capabilities" :key="index">
+                  {{ serviceText[capability.serviceType] }} · {{ capability.subject || gradeText[capability.gradeBand] }}
+                </span>
+              </div>
+              <input ref="photoInput" class="photo-input" type="file" accept="image/jpeg,image/png" @change="uploadPhoto" />
+              <el-button class="photo-button" :loading="uploadingPhoto" @click="choosePhoto">
+                {{ profile?.avatarUrl ? '更换个人照片' : '上传个人照片' }}
+              </el-button>
+              <small>支持 JPG、PNG，最大 3 MB</small>
+            </div>
+          </aside>
+        </div>
       </el-tab-pane>
     </el-tabs>
 
@@ -276,12 +337,29 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
 .application p { margin: 10px 0; color: var(--muted); }
 .application small { color: var(--muted); }
 .review-banner p { color: var(--muted); margin: 8px 0 16px; }
-.profile-editor { max-width: 920px; }
+.profile-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, .75fr); gap: 22px; align-items: start; }
+.profile-editor { min-width: 0; }
+.profile-preview { padding: 0; overflow: hidden; position: sticky; top: 92px; }
+.preview-cover { height: 142px; position: relative; display: flex; align-items: flex-end; padding: 0 22px; background: radial-gradient(circle at 75% 20%, rgba(201,232,120,.38), transparent 9rem), linear-gradient(135deg, #0e4c42, #247f6f); }
+.preview-cover::after { content: ""; position: absolute; width: 150px; height: 150px; border: 28px solid rgba(255,255,255,.08); border-radius: 50%; right: -55px; top: -70px; }
+.preview-avatar { width: 96px; height: 96px; border-radius: 28px; transform: translateY(34px); border: 5px solid white; overflow: hidden; display: grid; place-items: center; background: #dcefd8; color: var(--brand-dark); font-size: 34px; font-weight: 850; box-shadow: 0 12px 28px rgba(15,62,52,.18); z-index: 1; }
+.preview-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.preview-badge { margin-left: auto; margin-bottom: 18px; padding: 6px 11px; border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); color: white; font-size: 11px; backdrop-filter: blur(8px); z-index: 1; }
+.preview-body { padding: 48px 22px 24px; text-align: center; }
+.preview-body h2 { margin: 0 0 5px; font-size: 22px; }
+.preview-education { margin: 0; color: var(--brand); font-size: 12px; font-weight: 650; }
+.preview-bio { margin: 16px 0; color: var(--muted); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+.preview-capabilities { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 20px; }
+.preview-capabilities span { padding: 5px 9px; border-radius: 999px; background: #edf6f2; color: var(--brand-dark); font-size: 11px; border: 1px solid #d8e9e2; }
+.photo-input { display: none; }
+.photo-button { width: 100%; margin-top: 4px; }
+.preview-body small { display: block; color: var(--muted); font-size: 10px; margin-top: 8px; }
 .review-note { background: #fff6e8; color: #8f6423; border-radius: 10px; padding: 12px; }
 .capability-head { margin-top: 24px; }
 .capability-list { display: grid; gap: 10px; margin-bottom: 20px; }
 .capability-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 8px; }
 .service-tabs { margin-bottom: 16px; }
+@media (max-width: 960px) { .profile-layout { grid-template-columns: 1fr; } .profile-preview { position: static; max-width: 520px; } }
 @media (max-width: 760px) { .tutor-hero { flex-direction: column; } .application { align-items: flex-start; flex-direction: column; } .capability-row { grid-template-columns: 1fr 1fr; } }
 </style>
 

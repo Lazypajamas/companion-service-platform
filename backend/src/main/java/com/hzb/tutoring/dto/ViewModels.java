@@ -14,11 +14,11 @@ public final class ViewModels {
     public record Child(Long id, String name, Enums.GradeBand gradeBand, String notes) {}
     public record Capability(Long id, Enums.ServiceType serviceType, String subject,
                              Enums.GradeBand gradeBand, Enums.LessonMode lessonMode) {}
-    public record TutorProfile(Long id, Long userId, String displayName, String education, String bio,
+    public record TutorProfile(Long id, Long userId, String displayName, String education, String bio, String avatarUrl,
                                Enums.ApprovalStatus approvalStatus, String reviewNote,
                                List<Capability> capabilities, LocalDateTime submittedAt,
                                LocalDateTime approvedAt) {}
-    public record Application(Long id, Long orderId, Long tutorId, String tutorName, String education,
+    public record Application(Long id, Long orderId, Long tutorId, String tutorName, String education, String tutorAvatarUrl,
                               String message, Enums.ApplicationStatus status, LocalDateTime appliedAt) {}
     public record Appointment(Long id, Long orderId, Long tutorId, String tutorName,
                               LocalDateTime startAt, LocalDateTime endAt, Enums.AppointmentStatus status,

@@ -15,6 +15,7 @@ public class TutorProfile {
     private Long userId;
     private String education;
     private String bio;
+    private String avatarUrl;
     private Enums.ApprovalStatus approvalStatus;
     private String reviewNote;
     private LocalDateTime submittedAt;

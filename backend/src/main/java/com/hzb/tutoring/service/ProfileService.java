@@ -224,7 +224,7 @@ public class ProfileService {
                 )).toList();
         return new ViewModels.TutorProfile(
                 profile.getId(), profile.getUserId(), user == null ? "未知" : user.getDisplayName(),
-                profile.getEducation(), profile.getBio(), profile.getApprovalStatus(),
+                profile.getEducation(), profile.getBio(), profile.getAvatarUrl(), profile.getApprovalStatus(),
                 profile.getReviewNote(), capabilities, profile.getSubmittedAt(), profile.getApprovedAt()
         );
     }

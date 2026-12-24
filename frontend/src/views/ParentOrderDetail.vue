@@ -117,7 +117,10 @@ onMounted(load)
         />
         <div class="candidate-grid">
           <article v-for="candidate in detail.applications" :key="candidate.id" class="candidate">
-            <div class="candidate-avatar">{{ candidate.tutorName.slice(0, 1) }}</div>
+            <div class="candidate-avatar">
+              <img v-if="candidate.tutorAvatarUrl" :src="candidate.tutorAvatarUrl" :alt="`${candidate.tutorName}的照片`" />
+              <span v-else>{{ candidate.tutorName.slice(0, 1) }}</span>
+            </div>
             <div class="candidate-main">
               <h3>{{ candidate.tutorName }}</h3>
               <p class="education">{{ candidate.education }}</p>
@@ -193,6 +196,8 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .candidate-tip { margin-bottom: 14px; }
 .candidate { display: grid; grid-template-columns: auto 1fr auto; gap: 15px; align-items: center; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #fbfdfb; }
 .candidate-avatar { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: #dcebd1; color: var(--brand-dark); font-size: 20px; font-weight: 800; }
+.candidate-avatar { overflow: hidden; }
+.candidate-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .candidate-main h3 { margin: 0; }
 .candidate-main p { margin: 7px 0 0; line-height: 1.6; color: var(--muted); }
 .education { color: var(--brand) !important; font-size: 13px; }

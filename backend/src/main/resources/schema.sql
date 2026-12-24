@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS tutor_profile (
     user_id BIGINT NOT NULL UNIQUE,
     education VARCHAR(200) NOT NULL,
     bio VARCHAR(1500) NOT NULL,
+    avatar_url VARCHAR(500),
     approval_status VARCHAR(20) NOT NULL,
     review_note VARCHAR(500),
     submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

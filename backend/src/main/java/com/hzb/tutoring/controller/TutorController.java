@@ -22,17 +22,20 @@ public class TutorController {
     private final OrderService orderService;
     private final LessonService lessonService;
     private final DashboardService dashboardService;
+    private final ProfilePhotoService profilePhotoService;
 
     public TutorController(
             ProfileService profileService,
             OrderService orderService,
             LessonService lessonService,
-            DashboardService dashboardService
+            DashboardService dashboardService,
+            ProfilePhotoService profilePhotoService
     ) {
         this.profileService = profileService;
         this.orderService = orderService;
         this.lessonService = lessonService;
         this.dashboardService = dashboardService;
+        this.profilePhotoService = profilePhotoService;
     }
 
     @GetMapping("/dashboard")
@@ -52,6 +55,14 @@ public class TutorController {
             @Valid @RequestBody Requests.TutorProfile request
     ) {
         return ApiResponse.ok(profileService.saveTutorProfile(user.id(), request));
+    }
+
+    @PostMapping(value = "/profile/photo", consumes = "multipart/form-data")
+    public ApiResponse<ViewModels.TutorProfile> uploadPhoto(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestPart("file") org.springframework.web.multipart.MultipartFile file
+    ) {
+        return ApiResponse.ok(profilePhotoService.upload(user.id(), file));
     }
 
     @GetMapping("/orders/available")

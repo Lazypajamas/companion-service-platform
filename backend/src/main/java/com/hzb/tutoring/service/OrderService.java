@@ -429,6 +429,7 @@ public class OrderService {
                 application.getId(), application.getOrderId(), application.getTutorId(),
                 user == null ? "陪伴师" : user.getDisplayName(),
                 tutor == null ? "" : tutor.getEducation(),
+                tutor == null ? null : tutor.getAvatarUrl(),
                 application.getMessage(), application.getStatus(), application.getAppliedAt()
         );
     }

@@ -11,6 +11,7 @@ spring:
 
 app:
   seed-demo: false
+  upload-dir: target/test-uploads
   jwt:
     secret: test-secret-that-is-at-least-thirty-two-bytes-long
     ttl-hours: 2

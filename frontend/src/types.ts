@@ -17,6 +17,7 @@ export interface TutorProfile {
   displayName: string
   education: string
   bio: string
+  avatarUrl?: string
   approvalStatus: ApprovalStatus
   reviewNote?: string
   capabilities: Capability[]
@@ -29,6 +30,7 @@ export interface Application {
   tutorId: number
   tutorName: string
   education: string
+  tutorAvatarUrl?: string
   message: string
   status: ApplicationStatus
   appliedAt: string

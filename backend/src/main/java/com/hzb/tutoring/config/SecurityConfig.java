@@ -44,7 +44,7 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/public/**", "/ws/**", "/error").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/public/**", "/uploads/**", "/ws/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated()
                 )

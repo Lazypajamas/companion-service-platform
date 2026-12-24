@@ -13,9 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,11 +33,12 @@ class WorkflowServiceTest {
     @Autowired ProfileService profileService;
     @Autowired OrderService orderService;
     @Autowired LessonService lessonService;
+    @Autowired ProfilePhotoService profilePhotoService;
     @Autowired AppUserMapper userMapper;
     @Autowired CompanionOrderMapper orderMapper;
 
     @Test
-    void completesRecruitSelectAndCompanionServiceWorkflow() {
+    void completesRecruitSelectAndCompanionServiceWorkflow() throws Exception {
         ViewModels.Auth parentAuth = authService.register(new Requests.Register(
                 "parent_test", "Parent123!", "测试家长", Enums.Role.PARENT
         ));
@@ -67,6 +72,15 @@ class WorkflowServiceTest {
                 )
         );
         assertThat(editedProfile.approvalStatus()).isEqualTo(Enums.ApprovalStatus.APPROVED);
+        byte[] onePixelPng = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        );
+        MockMultipartFile photo = new MockMultipartFile("file", "avatar.png", "image/png", onePixelPng);
+        ViewModels.TutorProfile withPhoto = profilePhotoService.upload(tutorAuth.user().id(), photo);
+        assertThat(withPhoto.avatarUrl()).startsWith("/uploads/tutors/").endsWith(".png");
+        Path savedPhoto = Path.of("target/test-uploads/tutors", withPhoto.avatarUrl().substring("/uploads/tutors/".length()));
+        assertThat(Files.exists(savedPhoto)).isTrue();
+        Files.deleteIfExists(savedPhoto);
 
         ViewModels.OrderDetail created = orderService.create(parentAuth.user().id(), new Requests.CreateOrder(
                 child.id(), Enums.ServiceType.SUBJECT, "英语", Enums.GradeBand.JUNIOR,
