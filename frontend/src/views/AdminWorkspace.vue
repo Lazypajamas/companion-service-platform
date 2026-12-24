@@ -88,7 +88,14 @@ async function openStudentDetail(student: StudentListItem) {
 
 function openStudentOrder(orderId: number) {
   studentDrawer.value = false
-  router.push(`/admin/orders/${orderId}`)
+  openAdminOrder(orderId)
+}
+
+function openAdminOrder(orderId: number) {
+  router.push({
+    path: `/admin/orders/${orderId}`,
+    query: { returnTo: route.fullPath }
+  })
 }
 
 async function submitReview() {
@@ -117,7 +124,7 @@ async function resolveCancel(item: CancelReview, action: 'CANCEL' | 'MARK_MISSED
 function filterOrders(selection: 'ALL' | 'SUBMITTED' | 'RECRUITING' | 'ACTIVE' | 'COMPLETED') {
   dashboardSelection.value = selection
   orderFilter.value = selection
-  selectTab('orders')
+  selectTab('orders', selection)
 }
 
 function openTutorQueue() {
@@ -133,16 +140,26 @@ function openCancelQueue() {
 function clearOrderFilter() {
   dashboardSelection.value = 'ALL'
   orderFilter.value = 'ALL'
+  selectTab('orders', 'ALL')
 }
 
-function selectTab(name: 'home' | 'orders' | 'tutors' | 'students' | 'cancel') {
+function selectTab(
+  name: 'home' | 'orders' | 'tutors' | 'students' | 'cancel',
+  filter?: 'ALL' | 'SUBMITTED' | 'RECRUITING' | 'ACTIVE' | 'COMPLETED'
+) {
   tab.value = name
-  router.replace({ path: '/admin', query: name === 'home' ? {} : { tab: name } })
+  const query: Record<string, string> = name === 'home' ? {} : { tab: name }
+  if (name === 'orders' && filter && filter !== 'ALL') query.filter = filter
+  router.replace({ path: '/admin', query })
 }
 
 function applyRouteTab() {
   const value = String(route.query.tab || 'home')
   tab.value = ['orders', 'tutors', 'students', 'cancel'].includes(value) ? value : 'home'
+  const filter = String(route.query.filter || 'ALL')
+  orderFilter.value = ['ALL', 'SUBMITTED', 'RECRUITING', 'ACTIVE', 'COMPLETED'].includes(filter)
+    ? filter as typeof orderFilter.value
+    : 'ALL'
   if (tab.value === 'home') {
     dashboardSelection.value = 'HOME'
   } else if (tab.value === 'tutors') {
@@ -157,7 +174,7 @@ function applyRouteTab() {
 }
 
 onMounted(load)
-watch(() => route.query.tab, applyRouteTab, { immediate: true })
+watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: true })
 </script>
 
 <template>
@@ -206,7 +223,7 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
             <span>当前筛选：<strong>{{ statusText[orderFilter] }}</strong>，共 {{ filteredOrders.length }} 个订单</span>
             <el-button text type="primary" @click="clearOrderFilter">清除筛选</el-button>
           </div>
-          <el-table :data="filteredOrders" style="width:100%" @row-click="(row: OrderSummary) => router.push(`/admin/orders/${row.id}`)">
+          <el-table :data="filteredOrders" style="width:100%" @row-click="(row: OrderSummary) => openAdminOrder(row.id)">
             <el-table-column prop="id" label="订单" width="80"><template #default="{ row }">#{{ row.id }}</template></el-table-column>
             <el-table-column label="服务" min-width="170"><template #default="{ row }">{{ serviceText[row.serviceType] }}<span v-if="row.subject"> · {{ row.subject }}</span></template></el-table-column>
             <el-table-column label="孩子" min-width="110"><template #default="{ row }">{{ row.childName }} · {{ gradeText[row.gradeBand] }}</template></el-table-column>

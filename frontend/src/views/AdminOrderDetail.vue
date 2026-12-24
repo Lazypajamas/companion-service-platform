@@ -13,6 +13,15 @@ const scheduleDialog = ref(false)
 const saving = ref(false)
 const scheduleForm = reactive({ startAt: '', endAt: '' })
 
+function returnToPreviousPage() {
+  const returnTo = typeof route.query.returnTo === 'string' ? route.query.returnTo : ''
+  if (returnTo.startsWith('/admin') && !returnTo.startsWith('/admin/orders/')) {
+    router.push(returnTo)
+    return
+  }
+  router.push({ path: '/admin', query: { tab: 'orders' } })
+}
+
 const statusType = computed(() => {
   if (detail.value?.summary.status === 'ACTIVE') return 'success'
   if (detail.value?.summary.status === 'RECRUITING' || detail.value?.summary.status === 'PARENT_SELECTING') return 'warning'
@@ -89,7 +98,7 @@ onMounted(load)
 
 <template>
   <main class="page" v-loading="loading">
-    <button class="back-link" @click="router.push('/admin')">← 返回运营中心</button>
+    <button class="back-link" @click="returnToPreviousPage">← 返回上一页</button>
     <template v-if="detail">
       <div class="detail-head">
         <div>
