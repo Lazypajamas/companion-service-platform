@@ -171,9 +171,12 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
       <div class="admin-head-status"><i></i><div><strong>服务运行正常</strong><span>订单与消息实时同步</span></div></div>
     </div>
 
-    <section v-if="tab === 'home'" class="grid grid-3 stats">
-      <div class="card stat-card" :class="{ active: dashboardSelection === 'ALL' }" @click="filterOrders('ALL')">
+    <section v-if="tab === 'home'" class="grid stats admin-stats">
+      <div class="card stat-card all-orders" :class="{ active: dashboardSelection === 'ALL' }" @click="filterOrders('ALL')">
         <span class="soft-label">全部订单</span><div class="value">{{ dashboard.totalOrders }}</div><small>点击查看全部</small>
+      </div>
+      <div class="card stat-card pending-orders" :class="{ active: dashboardSelection === 'SUBMITTED' }" @click="filterOrders('SUBMITTED')">
+        <span class="soft-label">待审核订单</span><div class="value">{{ orders.filter(o => o.status === 'SUBMITTED').length }}</div><small>点击进入订单审核</small>
       </div>
       <div class="card stat-card" :class="{ active: dashboardSelection === 'RECRUITING' }" @click="filterOrders('RECRUITING')">
         <span class="soft-label">招募中</span><div class="value">{{ orders.filter(o => o.status === 'RECRUITING').length }}</div><small>点击筛选招募订单</small>
@@ -428,6 +431,8 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 .admin-head-status span { color: rgba(255,255,255,.62); font-size: 11px; margin-top: 2px; }
 .eyebrow { color: var(--brand); font-size: 12px; letter-spacing: 2px; font-weight: 700; margin: 0 0 8px; }
 .stats { margin-bottom: 18px; }
+.admin-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat-card.all-orders { grid-column: span 2; }
 .stat-card { cursor: pointer; position: relative; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
 .stat-card:hover { transform: translateY(-2px); border-color: #a9c8b7; box-shadow: 0 12px 28px rgba(34,76,62,.09); }
 .stat-card.active { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(31,122,104,.12); }
@@ -440,11 +445,18 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 .stats .card:nth-child(4)::before { background: #9278d1; }
 .stats .card:nth-child(5)::before { background: var(--coral); }
 .stats .card:nth-child(6)::before { background: #62a871; }
+.stats .card:nth-child(7)::before { background: #8a9a91; }
 .stats .card::before { content: ""; position: absolute; left: 0; top: 20px; width: 4px; height: 30px; border-radius: 0 4px 4px 0; }
+.stat-card.pending-orders { background: linear-gradient(145deg, #fffaf2 0%, #fff 72%); border-color: #f2dfbd; }
+.stat-card.pending-orders.active { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(245,167,61,.16); }
+@media (max-width: 1050px) and (min-width: 761px) { .admin-stats { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) {
   .admin-head { align-items: flex-start; flex-direction: column; }
   .admin-head-status { width: 100%; }
+  .admin-stats { grid-template-columns: 1fr 1fr; }
+  .stat-card.all-orders { grid-column: span 2; }
 }
+@media (max-width: 520px) { .admin-stats { grid-template-columns: 1fr; } .stat-card.all-orders { grid-column: auto; } }
 .admin-tabs :deep(.el-tabs__header) { margin-bottom: 16px; }
 .admin-tabs :deep(.el-tabs__header) { display: none; }
 :deep(.el-table__row) { cursor: pointer; }
