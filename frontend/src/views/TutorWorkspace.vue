@@ -3,8 +3,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { CircleCheck, Clock, Plus, Tickets } from '@element-plus/icons-vue'
-import { api, applicationTone, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
-import type { Application, Capability, Dashboard, GradeBand, LessonMode, OrderSummary, ServiceType, TutorProfile } from '../types'
+import { api, applicationTone, formatClock, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
+import type { Application, Capability, CompletedService, Dashboard, GradeBand, LessonMode, OrderSummary, ServiceType, TutorProfile } from '../types'
 
 const router = useRouter()
 const route = useRoute()
@@ -17,6 +17,7 @@ const profile = ref<TutorProfile>()
 const available = ref<OrderSummary[]>([])
 const applications = ref<Application[]>([])
 const activeOrders = ref<OrderSummary[]>([])
+const completedServices = ref<CompletedService[]>([])
 const applyDialog = ref(false)
 const applyTarget = ref<OrderSummary>()
 const applyMessage = ref('')
@@ -43,10 +44,11 @@ async function load() {
     profileForm.education = profile.value.education
     profileForm.bio = profile.value.bio
     profileForm.capabilities = profile.value.capabilities.map((item) => ({ ...item, id: undefined }))
-    ;[available.value, applications.value, activeOrders.value] = await Promise.all([
+    ;[available.value, applications.value, activeOrders.value, completedServices.value] = await Promise.all([
       profile.value.approvalStatus === 'APPROVED' ? api.get<any, OrderSummary[]>('/tutor/orders/available') : Promise.resolve([]),
       api.get<any, Application[]>('/tutor/applications'),
-      api.get<any, OrderSummary[]>('/tutor/orders')
+      api.get<any, OrderSummary[]>('/tutor/orders'),
+      api.get<any, CompletedService[]>('/tutor/completed-services')
     ])
   } finally {
     loading.value = false
@@ -291,19 +293,55 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
         <div class="service-tabs">
           <el-radio-group v-model="serviceFilter">
             <el-radio-button value="ACTIVE">服务计划 {{ activeOrders.filter(o => o.status === 'ACTIVE').length }}</el-radio-button>
-            <el-radio-button value="COMPLETED">已完成 {{ activeOrders.filter(o => o.status === 'COMPLETED').length }}</el-radio-button>
+            <el-radio-button value="COMPLETED">已完成 {{ completedServices.length }}</el-radio-button>
             <el-radio-button value="CANCELLED">已取消 {{ activeOrders.filter(o => o.status === 'CANCELLED').length }}</el-radio-button>
           </el-radio-group>
         </div>
-        <div v-if="filteredServices.length" class="order-grid">
-          <article v-for="order in filteredServices" :key="order.id" class="order-card" @click="router.push(`/tutor/orders/${order.id}`)">
-            <div class="order-top"><span class="soft-label">订单 #{{ order.id }}</span><el-tag :type="tagType(order.status)">{{ statusText[order.status] }}</el-tag></div>
-            <h3>{{ serviceText[order.serviceType] }}<template v-if="order.subject"> · {{ order.subject }}</template></h3>
-            <div class="meta"><span>{{ order.childName }}</span><span>{{ gradeText[order.gradeBand] }}</span><span>{{ order.scheduleText }}</span></div>
-            <div class="progress-line"><span>陪伴进度</span><el-progress :percentage="Math.round(order.completedSessions / order.totalSessions * 100)" /></div>
-          </article>
-        </div>
-        <div v-else class="card empty">还没有匹配成功的服务订单。</div>
+        <template v-if="serviceFilter === 'COMPLETED'">
+          <div v-if="completedServices.length" class="completed-service-list">
+            <article v-for="service in completedServices" :key="service.appointmentId" class="completed-service-card" @click="router.push(`/tutor/orders/${service.orderId}`)">
+              <div class="completed-head">
+                <div>
+                  <span class="soft-label">服务工单 #{{ service.appointmentId }}</span>
+                  <h3>{{ formatDate(service.startAt) }} · {{ formatClock(service.startAt) }}–{{ formatClock(service.endAt) }}</h3>
+                </div>
+                <el-tag type="success">已完成</el-tag>
+              </div>
+              <div class="completed-title">{{ serviceText[service.serviceType] }}<template v-if="service.subject"> · {{ service.subject }}</template></div>
+              <div class="completed-info-grid">
+                <div><span>学生</span><strong>{{ service.childName }} · {{ gradeText[service.gradeBand] }}</strong></div>
+                <div><span>家长</span><strong>{{ service.parentName }}</strong></div>
+                <div><span>所属订单</span><strong>#{{ service.orderId }}</strong></div>
+                <div><span>服务方式</span><strong>{{ service.lessonMode === 'ONLINE' ? '线上服务' : '线下服务' }}</strong></div>
+              </div>
+              <div v-if="service.address" class="completed-address"><span>服务地址</span><strong>{{ service.address }}</strong></div>
+              <div class="completed-time-grid">
+                <div><span>开始打卡</span><strong>{{ formatDate(service.checkInAt) }}</strong></div>
+                <div><span>结束打卡</span><strong>{{ formatDate(service.checkOutAt) }}</strong></div>
+              </div>
+              <div v-if="service.studyCompletion" class="completed-report"><b>成长记录</b><p>{{ service.studyCompletion }}</p></div>
+              <div class="completed-feedback" :class="{ pending: !service.parentFeedback }">
+                <b>家长反馈</b><p>{{ service.parentFeedback || '家长暂未提交反馈' }}</p>
+              </div>
+            </article>
+          </div>
+          <div v-else class="card empty-state">
+            <div class="empty-icon"><el-icon><CircleCheck /></el-icon></div>
+            <div class="empty-title">还没有已完成的服务</div>
+            <p class="empty-desc">每完成一次服务并提交成长记录，这里就会增加一条独立记录。</p>
+          </div>
+        </template>
+        <template v-else>
+          <div v-if="filteredServices.length" class="order-grid">
+            <article v-for="order in filteredServices" :key="order.id" class="order-card" @click="router.push(`/tutor/orders/${order.id}`)">
+              <div class="order-top"><span class="soft-label">订单 #{{ order.id }}</span><el-tag :type="tagType(order.status)">{{ statusText[order.status] }}</el-tag></div>
+              <h3>{{ serviceText[order.serviceType] }}<template v-if="order.subject"> · {{ order.subject }}</template></h3>
+              <div class="meta"><span>{{ order.childName }}</span><span>{{ gradeText[order.gradeBand] }}</span><span>{{ order.scheduleText }}</span></div>
+              <div class="progress-line"><span>陪伴进度</span><el-progress :percentage="Math.round(order.completedSessions / order.totalSessions * 100)" /></div>
+            </article>
+          </div>
+          <div v-else class="card empty">当前分类下还没有服务订单。</div>
+        </template>
       </el-tab-pane>
 
       <el-tab-pane label="我的资料" name="profile">
@@ -418,7 +456,29 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
 .capability-list { display: grid; gap: 10px; margin-bottom: 20px; }
 .capability-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 8px; }
 .service-tabs { margin-bottom: 16px; }
+.completed-service-list { display: grid; gap: 14px; }
+.completed-service-card { background: white; border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; box-shadow: 0 9px 24px rgba(26,68,55,.055); cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.completed-service-card:hover { transform: translateY(-2px); border-color: #a9cdbd; box-shadow: var(--shadow-hover); }
+.completed-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.completed-head h3 { margin: 4px 0 0; font-size: 19px; }
+.completed-title { margin: 14px 0 12px; padding-left: 12px; border-left: 3px solid var(--brand); font-size: 16px; font-weight: 750; }
+.completed-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.completed-info-grid > div, .completed-time-grid > div { padding: 10px 12px; border-radius: 11px; background: #f6f9f7; }
+.completed-info-grid span, .completed-info-grid strong, .completed-time-grid span, .completed-time-grid strong, .completed-address span, .completed-address strong { display: block; }
+.completed-info-grid span, .completed-time-grid span, .completed-address span { color: var(--muted); font-size: 11px; }
+.completed-info-grid strong, .completed-time-grid strong, .completed-address strong { margin-top: 4px; font-size: 13px; }
+.completed-address { margin-top: 11px; padding: 11px 13px; border-radius: 11px; background: #fff9f0; border: 1px solid #f2e2c8; }
+.completed-time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 11px; }
+.completed-report, .completed-feedback { margin-top: 11px; padding: 12px 13px; border-radius: 11px; }
+.completed-report { background: #f1f8f4; }
+.completed-feedback { background: #fff5e9; border: 1px solid #f2dfc2; }
+.completed-feedback.pending { background: #f6f7f6; border-color: var(--line); }
+.completed-report b, .completed-feedback b { font-size: 12px; color: var(--brand-dark); }
+.completed-feedback b { color: #a35b13; }
+.completed-feedback.pending b { color: var(--muted); }
+.completed-report p, .completed-feedback p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
 @media (max-width: 960px) { .profile-layout { grid-template-columns: 1fr; } .profile-preview { position: static; max-width: 520px; } }
-@media (max-width: 760px) { .tutor-hero { flex-direction: column; } .application { align-items: flex-start; flex-direction: column; } .capability-row { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .tutor-hero { flex-direction: column; } .application { align-items: flex-start; flex-direction: column; } .capability-row { grid-template-columns: 1fr 1fr; } .completed-info-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .completed-info-grid, .completed-time-grid { grid-template-columns: 1fr; } .completed-head { flex-direction: column; } }
 </style>
 

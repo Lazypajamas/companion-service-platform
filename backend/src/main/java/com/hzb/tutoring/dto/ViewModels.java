@@ -44,6 +44,11 @@ public final class ViewModels {
                                Enums.OrderStatus status, String scheduleText, Enums.LessonMode lessonMode,
                                Integer completedSessions, Integer totalSessions, LocalDateTime createdAt) {}
     public record StudentDetail(StudentListItem profile, List<StudentOrder> orders) {}
+    public record CompletedService(Long appointmentId, Long orderId, String childName, String parentName,
+                                   Enums.ServiceType serviceType, String subject, Enums.GradeBand gradeBand,
+                                   Enums.LessonMode lessonMode, String address, LocalDateTime startAt,
+                                   LocalDateTime endAt, LocalDateTime checkInAt, LocalDateTime checkOutAt,
+                                   String studyCompletion, String parentFeedback) {}
     public record Dashboard(long totalOrders, long recruitingOrders, long activeOrders,
                             long completedSessions, long pendingTutors) {}
 }

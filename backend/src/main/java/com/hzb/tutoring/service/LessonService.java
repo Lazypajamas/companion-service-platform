@@ -408,6 +408,37 @@ public class LessonService {
                 .toList();
     }
 
+    public List<ViewModels.CompletedService> completedServices(Long userId) {
+        TutorProfile tutor = profileService.requireTutorByUser(userId);
+        return appointmentMapper.selectList(new LambdaQueryWrapper<LessonAppointment>()
+                        .eq(LessonAppointment::getTutorId, tutor.getId())
+                        .eq(LessonAppointment::getStatus, Enums.AppointmentStatus.COMPLETED)
+                        .orderByDesc(LessonAppointment::getStartAt))
+                .stream()
+                .map(appointment -> {
+                    CompanionOrder order = orderMapper.selectById(appointment.getOrderId());
+                    ChildProfile child = order == null ? null : childMapper.selectById(order.getChildId());
+                    AppUser parent = order == null ? null : userMapper.selectById(order.getParentId());
+                    GrowthReport report = reportMapper.selectOne(new LambdaQueryWrapper<GrowthReport>()
+                            .eq(GrowthReport::getAppointmentId, appointment.getId()));
+                    return new ViewModels.CompletedService(
+                            appointment.getId(), appointment.getOrderId(),
+                            child == null ? "孩子档案" : child.getName(),
+                            parent == null ? "家长" : parent.getDisplayName(),
+                            order == null ? Enums.ServiceType.COMPANION : order.getServiceType(),
+                            order == null ? null : order.getSubject(),
+                            order == null ? Enums.GradeBand.JUNIOR : order.getGradeBand(),
+                            order == null ? Enums.LessonMode.OFFLINE : order.getLessonMode(),
+                            order == null ? null : order.getAddress(),
+                            appointment.getStartAt(), appointment.getEndAt(),
+                            appointment.getCheckInAt(), appointment.getCheckOutAt(),
+                            report == null ? null : report.getStudyCompletion(),
+                            appointment.getParentFeedback()
+                    );
+                })
+                .toList();
+    }
+
     private LessonAppointment requireTutorAppointment(Long tutorId, Long appointmentId) {
         LessonAppointment appointment = appointmentMapper.selectById(appointmentId);
         if (appointment == null || !appointment.getTutorId().equals(tutorId)) {

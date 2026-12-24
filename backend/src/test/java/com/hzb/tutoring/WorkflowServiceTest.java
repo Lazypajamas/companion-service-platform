@@ -199,6 +199,9 @@ class WorkflowServiceTest {
         assertThat(completed.appointments().get(0).report().getStudyCompletion()).contains("英语阅读");
         assertThat(completed.appointments().get(0).checkInAt()).isNotNull();
         assertThat(completed.appointments().get(0).checkOutAt()).isNotNull();
+        assertThat(lessonService.completedServices(tutorAuth.user().id()))
+                .anyMatch(item -> item.appointmentId().equals(appointment.id())
+                        && item.studyCompletion().contains("英语阅读"));
 
         var batchOrder = new com.hzb.tutoring.domain.CompanionOrder();
         batchOrder.setParentId(parentAuth.user().id());

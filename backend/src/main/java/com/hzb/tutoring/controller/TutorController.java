@@ -80,6 +80,13 @@ public class TutorController {
         return ApiResponse.ok(orderService.tutorActiveOrders(user.id()));
     }
 
+    @GetMapping("/completed-services")
+    public ApiResponse<List<ViewModels.CompletedService>> completedServices(
+            @AuthenticationPrincipal AuthenticatedUser user
+    ) {
+        return ApiResponse.ok(lessonService.completedServices(user.id()));
+    }
+
     @GetMapping("/orders/{id}")
     public ApiResponse<ViewModels.OrderDetail> order(
             @AuthenticationPrincipal AuthenticatedUser user,

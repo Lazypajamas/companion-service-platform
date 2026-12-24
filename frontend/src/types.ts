@@ -145,4 +145,21 @@ export interface StudentDetail {
   profile: StudentListItem
   orders: StudentOrder[]
 }
+export interface CompletedService {
+  appointmentId: number
+  orderId: number
+  childName: string
+  parentName: string
+  serviceType: ServiceType
+  subject?: string
+  gradeBand: GradeBand
+  lessonMode: LessonMode
+  address?: string
+  startAt: string
+  endAt: string
+  checkInAt?: string
+  checkOutAt?: string
+  studyCompletion?: string
+  parentFeedback?: string
+}
 
