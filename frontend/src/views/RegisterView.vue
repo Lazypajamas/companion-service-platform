@@ -20,8 +20,8 @@ async function submit() {
   try {
     await auth.register(form)
     router.push(`/${auth.role?.toLowerCase()}`)
-  } catch (error: any) {
-    ElMessage.error(error.message)
+  } catch {
+    // The shared API interceptor displays the server error message.
   } finally {
     loading.value = false
   }

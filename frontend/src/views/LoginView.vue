@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -14,8 +13,8 @@ async function submit() {
   try {
     await auth.login(form.username, form.password)
     router.push(`/${auth.role?.toLowerCase()}`)
-  } catch (error: any) {
-    ElMessage.error(error.message)
+  } catch {
+    // The shared API interceptor displays the server error message.
   } finally {
     loading.value = false
   }
