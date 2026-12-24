@@ -142,7 +142,10 @@ a { color: inherit; text-decoration: none; }
   position: absolute;
   width: 220px; height: 220px; right: -72px; bottom: -140px;
   border: 38px solid rgba(255,255,255,.08); border-radius: 50%;
+  pointer-events: none;
 }
+.hero > *, .tutor-hero > *, .admin-head > * { position: relative; z-index: 1; }
+.hero::after, .tutor-hero::after, .admin-head::after { z-index: 0; }
 .hero .page-title, .tutor-hero .page-title, .admin-head .page-title { color: white; }
 .hero .page-subtitle, .tutor-hero .page-subtitle, .admin-head .page-subtitle { color: rgba(255,255,255,.73); margin-bottom: 0; }
 .hero .eyebrow, .tutor-hero .eyebrow, .admin-head .eyebrow { color: var(--lime); }
