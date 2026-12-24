@@ -27,6 +27,14 @@ const navItems = computed(() => {
       { label: '取消审核', to: { path: '/admin', query: { tab: 'cancel' } }, key: 'cancel', icon: WarningFilled }
     ]
   }
+  if (auth.role === 'TUTOR') {
+    return [
+      { label: '工作首页', to: { path: '/tutor' }, key: 'home', icon: HomeFilled },
+      { label: '我的报名', to: { path: '/tutor', query: { tab: 'applications' } }, key: 'applications', icon: Tickets },
+      { label: '我的服务', to: { path: '/tutor', query: { tab: 'services' } }, key: 'services', icon: School },
+      { label: '我的资料', to: { path: '/tutor', query: { tab: 'profile' } }, key: 'profile', icon: User }
+    ]
+  }
   return [{ label: '工作首页', to: { path: homePath.value }, key: 'home', icon: HomeFilled }]
 })
 

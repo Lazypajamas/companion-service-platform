@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Application, Capability, Dashboard, GradeBand, LessonMode, OrderSummary, ServiceType, TutorProfile } from '../types'
 
 const router = useRouter()
-const tab = ref('market')
+const route = useRoute()
+type TutorTab = 'market' | 'applications' | 'services' | 'profile'
+const tab = ref<TutorTab>('market')
 const serviceFilter = ref<'ACTIVE' | 'COMPLETED' | 'CANCELLED'>('ACTIVE')
 const loading = ref(true)
 const dashboard = ref<Dashboard>({ totalOrders: 0, recruitingOrders: 0, activeOrders: 0, completedSessions: 0, pendingTutors: 0 })
@@ -63,7 +65,7 @@ async function submitApply() {
     ElMessage.success('报名已提交，等待管理员筛选')
     applyDialog.value = false
     await load()
-    tab.value = 'applications'
+    selectTab('applications')
   } finally {
     saving.value = false
   }
@@ -98,12 +100,35 @@ function tagType(status: string) {
   return 'info'
 }
 
+function selectTab(name: TutorTab, filter?: 'ACTIVE' | 'COMPLETED' | 'CANCELLED') {
+  tab.value = name
+  if (filter) serviceFilter.value = filter
+  const query = name === 'market' ? {} : { tab: name, ...(filter ? { filter } : {}) }
+  router.replace({ path: '/tutor', query })
+}
+
+function applyRouteTab() {
+  const value = String(route.query.tab || 'market')
+  tab.value = ['applications', 'services', 'profile'].includes(value)
+    ? value as TutorTab
+    : 'market'
+  const filter = String(route.query.filter || 'ACTIVE')
+  serviceFilter.value = ['ACTIVE', 'COMPLETED', 'CANCELLED'].includes(filter)
+    ? filter as 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
+    : 'ACTIVE'
+}
+
+function scrollToMarket() {
+  document.getElementById('order-market')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 onMounted(load)
+watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: true })
 </script>
 
 <template>
   <main class="page" v-loading="loading">
-    <div class="tutor-hero">
+    <div v-if="tab === 'market'" class="tutor-hero">
       <div>
         <p class="eyebrow">陪伴师工作台</p>
         <h1 class="page-title">你好，{{ profile?.displayName || '陪伴师' }}</h1>
@@ -114,18 +139,22 @@ onMounted(load)
       </el-tag>
     </div>
 
-    <section class="grid grid-3 stats">
-      <div class="card"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div></div>
-      <div class="card"><span class="soft-label">累计完成陪伴</span><div class="value">{{ dashboard.completedSessions }}</div></div>
-      <div class="card"><span class="soft-label">可报名订单</span><div class="value">{{ available.length }}</div></div>
+    <section v-if="tab === 'market'" class="grid grid-3 stats">
+      <div class="card stat-card" @click="selectTab('services', 'ACTIVE')"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div><small>点击查看我的服务</small></div>
+      <div class="card stat-card" @click="selectTab('services', 'COMPLETED')"><span class="soft-label">累计完成陪伴</span><div class="value">{{ dashboard.completedSessions }}</div><small>点击查看已完成服务</small></div>
+      <div class="card stat-card" @click="scrollToMarket"><span class="soft-label">可报名订单</span><div class="value">{{ available.length }}</div><small>点击查看订单大厅</small></div>
     </section>
 
     <el-tabs v-model="tab" class="workspace-tabs">
       <el-tab-pane label="订单大厅" name="market">
+        <div id="order-market" class="section-head">
+          <h2>订单大厅</h2>
+          <span class="muted">{{ available.length }} 个可报名订单</span>
+        </div>
         <div v-if="profile?.approvalStatus !== 'APPROVED'" class="card review-banner">
           <strong>完成资料审核后才能报名订单</strong>
           <p>请到“我的资料”完善教育背景、服务类型、年级和授课方式，提交后由管理员审核。</p>
-          <el-button type="primary" @click="tab = 'profile'">去完善资料</el-button>
+          <el-button type="primary" @click="selectTab('profile')">去完善资料</el-button>
         </div>
         <div v-else-if="available.length" class="order-grid">
           <article v-for="order in available" :key="order.id" class="order-card">
@@ -145,6 +174,10 @@ onMounted(load)
       </el-tab-pane>
 
       <el-tab-pane label="我的报名" name="applications">
+        <div class="subpage-head">
+          <div><span class="eyebrow">报名记录</span><h1 class="page-title">我的报名</h1><p class="page-subtitle">查看管理员是否已把您推荐给家长。</p></div>
+          <el-tag type="info">{{ applications.length }} 条记录</el-tag>
+        </div>
         <div v-if="applications.length" class="application-list">
           <article v-for="application in applications" :key="application.id" class="card application">
             <div>
@@ -159,6 +192,9 @@ onMounted(load)
       </el-tab-pane>
 
       <el-tab-pane label="我的服务" name="services">
+        <div class="subpage-head">
+          <div><span class="eyebrow">服务管理</span><h1 class="page-title">我的服务</h1><p class="page-subtitle">按状态查看正在计划和已经结束的陪伴订单。</p></div>
+        </div>
         <div class="service-tabs">
           <el-radio-group v-model="serviceFilter">
             <el-radio-button value="ACTIVE">服务计划 {{ activeOrders.filter(o => o.status === 'ACTIVE').length }}</el-radio-button>
@@ -178,6 +214,9 @@ onMounted(load)
       </el-tab-pane>
 
       <el-tab-pane label="我的资料" name="profile">
+        <div class="subpage-head">
+          <div><span class="eyebrow">个人资料</span><h1 class="page-title">我的资料</h1><p class="page-subtitle">维护教学能力与个人介绍，认证后修改将直接保存。</p></div>
+        </div>
         <section class="card profile-editor">
           <div class="section-head"><h2>陪伴师服务资料</h2><el-tag :type="tagType(profile?.approvalStatus || 'PENDING')">{{ statusText[profile?.approvalStatus || 'PENDING'] }}</el-tag></div>
           <p v-if="profile?.reviewNote" class="review-note">审核意见：{{ profile.reviewNote }}</p>
@@ -216,8 +255,17 @@ onMounted(load)
 .hero-tag { background: rgba(255,255,255,.15); color: white; border-color: rgba(255,255,255,.22); padding: 9px 14px; }
 .stats { margin-bottom: 20px; }
 .stats .card { position: relative; overflow: hidden; }
+.stat-card { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.stat-card:hover { transform: translateY(-3px); border-color: #a9cdbd; box-shadow: var(--shadow-hover); }
+.stat-card small { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
 .stats .card::after { content: ""; position: absolute; width: 72px; height: 72px; border-radius: 50%; right: -22px; top: -24px; background: rgba(24,115,99,.07); }
 .workspace-tabs { background: transparent; }
+.workspace-tabs :deep(.el-tabs__header) { display: none; }
+.workspace-tabs :deep(.el-tabs__content) { overflow: visible; }
+.subpage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin: 2px 0 20px; }
+.subpage-head .eyebrow { margin-bottom: 6px; }
+.subpage-head .page-subtitle { margin-bottom: 0; }
+#order-market { scroll-margin-top: 90px; }
 .order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
 .order-card { cursor: pointer; }
 .order-top, .app-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
