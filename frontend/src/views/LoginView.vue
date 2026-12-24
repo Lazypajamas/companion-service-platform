@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { AlarmClock, DataAnalysis, Tickets } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -33,7 +34,9 @@ function useDemo(username: string, password: string) {
       <h1>陪孩子长大，<br />不只是陪一节课。</h1>
       <p>把订单招募、陪伴师打卡、成长计划与家长反馈放进一条可追踪的服务链路。</p>
       <div class="story-points">
-        <span>真实订单匹配</span><span>开始/结束打卡</span><span>结构化成长记录</span>
+        <div class="feature"><span class="feature-icon"><el-icon><Tickets /></el-icon></span>真实订单匹配</div>
+        <div class="feature"><span class="feature-icon"><el-icon><AlarmClock /></el-icon></span>开始/结束打卡</div>
+        <div class="feature"><span class="feature-icon"><el-icon><DataAnalysis /></el-icon></span>结构化成长记录</div>
       </div>
     </section>
     <section class="auth-panel">
@@ -71,14 +74,15 @@ function useDemo(username: string, password: string) {
   color: #fff;
   background:
     radial-gradient(circle at 70% 25%, rgba(184,217,111,.38), transparent 22%),
-    linear-gradient(145deg, #145448, #1f7a68 58%, #2f927c);
+    linear-gradient(145deg, #0f5b3c, #1f8a5f 58%, #33a173);
   display: flex; flex-direction: column; justify-content: center;
 }
 .story-badge { letter-spacing: 3px; font-size: 12px; opacity: .7; margin-bottom: 24px; }
 .auth-story h1 { font-size: clamp(40px, 5vw, 70px); line-height: 1.08; margin: 0 0 24px; letter-spacing: -3px; }
 .auth-story p { max-width: 590px; line-height: 1.8; opacity: .85; font-size: 17px; }
-.story-points { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 36px; }
-.story-points span { border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 8px 14px; font-size: 13px; }
+.story-points { display: flex; flex-direction: column; gap: 12px; margin-top: 36px; }
+.feature { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.18); border-radius: 16px; font-size: 14px; font-weight: 600; backdrop-filter: blur(6px); }
+.feature-icon { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.16); font-size: 18px; }
 .auth-panel { display: grid; place-items: center; padding: 28px; background: rgba(255,253,247,.75); }
 .auth-card { width: min(420px, 100%); background: #fff; border-radius: 24px; padding: 36px; box-shadow: 0 24px 70px rgba(34,76,62,.12); }
 .logo-mark { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--brand); color: white; font-weight: 800; font-size: 23px; margin-bottom: 22px; }

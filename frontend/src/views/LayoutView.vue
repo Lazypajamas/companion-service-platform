@@ -167,7 +167,7 @@ onBeforeUnmount(() => socket?.close())
 .brand-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: var(--lime); color: #163e35; font-weight: 900; font-size: 20px; }
 .brand strong { display: block; font-size: 18px; }
 .brand small { color: rgba(255,255,255,.55); font-size: 11px; }
-.sidebar { background: linear-gradient(170deg, #0b332d 0%, #104c42 58%, #0f594b 100%); box-shadow: 10px 0 34px rgba(8,41,34,.12); overflow: hidden; }
+.sidebar { background: linear-gradient(170deg, #0a3a28 0%, #116042 58%, #0f543b 100%); box-shadow: 10px 0 34px rgba(8,41,34,.12); overflow: hidden; }
 .sidebar::before { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; right: -90px; top: -70px; background: rgba(201,232,120,.08); }
 .brand, .role-chip, nav, .sidebar-bottom { position: relative; z-index: 1; }
 .brand-icon { box-shadow: 0 10px 22px rgba(201,232,120,.18); }

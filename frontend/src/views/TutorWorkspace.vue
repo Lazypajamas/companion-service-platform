@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import { CircleCheck, Clock, Plus, Tickets } from '@element-plus/icons-vue'
 import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Application, Capability, Dashboard, GradeBand, LessonMode, OrderSummary, ServiceType, TutorProfile } from '../types'
 
@@ -213,9 +213,24 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
     </div>
 
     <section v-if="tab === 'market'" class="grid grid-3 stats">
-      <div class="card stat-card" @click="selectTab('services', 'ACTIVE')"><span class="soft-label">进行中的服务</span><div class="value">{{ dashboard.activeOrders }}</div><small>点击查看我的服务</small></div>
-      <div class="card stat-card" @click="selectTab('services', 'COMPLETED')"><span class="soft-label">累计完成陪伴</span><div class="value">{{ dashboard.completedSessions }}</div><small>点击查看已完成服务</small></div>
-      <div class="card stat-card" @click="scrollToMarket"><span class="soft-label">可报名订单</span><div class="value">{{ available.length }}</div><small>点击查看订单大厅</small></div>
+      <div class="card stat-card" @click="selectTab('services', 'ACTIVE')">
+        <div class="stat-icon stat-icon--warm"><el-icon><Clock /></el-icon></div>
+        <span class="soft-label">进行中的服务</span>
+        <div class="value">{{ dashboard.activeOrders }}</div>
+        <small>点击查看我的服务</small>
+      </div>
+      <div class="card stat-card" @click="selectTab('services', 'COMPLETED')">
+        <div class="stat-icon"><el-icon><CircleCheck /></el-icon></div>
+        <span class="soft-label">累计完成陪伴</span>
+        <div class="value">{{ dashboard.completedSessions }}</div>
+        <small>点击查看已完成服务</small>
+      </div>
+      <div class="card stat-card" @click="scrollToMarket">
+        <div class="stat-icon"><el-icon><Tickets /></el-icon></div>
+        <span class="soft-label">可报名订单</span>
+        <div class="value">{{ available.length }}</div>
+        <small>点击查看订单大厅</small>
+      </div>
     </section>
 
     <el-tabs v-model="tab" class="workspace-tabs">
@@ -243,7 +258,12 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
             </div>
           </article>
         </div>
-        <div v-else class="card empty">暂时没有与你能力匹配的新订单。</div>
+        <div v-else class="card empty-state">
+          <div class="empty-icon"><el-icon><Tickets /></el-icon></div>
+          <div class="empty-title">暂时没有与你能力匹配的新订单</div>
+          <p class="empty-desc">系统会根据你的服务偏好，自动推荐合适的订单。</p>
+          <el-button type="primary" @click="selectTab('profile')">完善服务能力，提升匹配率</el-button>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="我的报名" name="applications">
@@ -379,7 +399,7 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
 .profile-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, .75fr); gap: 22px; align-items: start; }
 .profile-editor { min-width: 0; }
 .profile-preview { padding: 0; overflow: hidden; position: sticky; top: 92px; }
-.preview-cover { height: 142px; position: relative; display: flex; align-items: flex-end; padding: 0 22px; background: radial-gradient(circle at 75% 20%, rgba(201,232,120,.38), transparent 9rem), linear-gradient(135deg, #0e4c42, #247f6f); }
+.preview-cover { height: 142px; position: relative; display: flex; align-items: flex-end; padding: 0 22px; background: radial-gradient(circle at 75% 20%, rgba(213,227,122,.38), transparent 9rem), linear-gradient(135deg, #0c4b34, #1f7a58); }
 .preview-cover::after { content: ""; position: absolute; width: 150px; height: 150px; border: 28px solid rgba(255,255,255,.08); border-radius: 50%; right: -55px; top: -70px; }
 .preview-avatar { width: 96px; height: 96px; border-radius: 28px; transform: translateY(34px); border: 5px solid white; overflow: hidden; display: grid; place-items: center; background: #dcefd8; color: var(--brand-dark); font-size: 34px; font-weight: 850; box-shadow: 0 12px 28px rgba(15,62,52,.18); z-index: 1; }
 .preview-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
