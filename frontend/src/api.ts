@@ -20,7 +20,9 @@ api.interceptors.response.use(
     return body?.data
   },
   (error) => {
-    const message = error.response?.data?.message || error.message || '请求失败'
+    const message = error.response?.status === 413
+      ? '图片过大，请选择 3 MB 以内的照片'
+      : error.response?.data?.message || error.message || '请求失败'
     if (error.response?.status === 401) {
       localStorage.removeItem('companion_token')
       localStorage.removeItem('companion_user')

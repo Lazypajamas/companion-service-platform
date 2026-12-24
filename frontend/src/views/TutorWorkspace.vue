@@ -108,15 +108,30 @@ async function uploadPhoto(event: Event) {
     input.value = ''
     return
   }
-  if (file.size > 3 * 1024 * 1024) {
-    ElMessage.warning('照片不能超过 3 MB')
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning('原图不能超过 20 MB')
     input.value = ''
     return
   }
   uploadingPhoto.value = true
+  let optimized: File
+  try {
+    optimized = await compressProfilePhoto(file)
+  } catch {
+    ElMessage.error('图片无法处理，请更换一张 JPG 或 PNG 图片')
+    uploadingPhoto.value = false
+    input.value = ''
+    return
+  }
+  if (optimized.size > 3 * 1024 * 1024) {
+    ElMessage.warning('压缩后的图片仍然过大，请更换尺寸较小的照片')
+    uploadingPhoto.value = false
+    input.value = ''
+    return
+  }
   try {
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('file', optimized)
     profile.value = await api.post<any, TutorProfile>('/tutor/profile/photo', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
@@ -125,6 +140,30 @@ async function uploadPhoto(event: Event) {
     uploadingPhoto.value = false
     input.value = ''
   }
+}
+
+async function compressProfilePhoto(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file)
+  const maxSide = 1200
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
+  const width = Math.max(1, Math.round(bitmap.width * scale))
+  const height = Math.max(1, Math.round(bitmap.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) {
+    bitmap.close()
+    throw new Error('Canvas is unavailable')
+  }
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, width, height)
+  context.drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Image compression failed')), 'image/jpeg', 0.86)
+  })
+  return new File([blob], 'avatar.jpg', { type: 'image/jpeg', lastModified: Date.now() })
 }
 
 function tagType(status: string) {
@@ -295,7 +334,7 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
               <el-button class="photo-button" :loading="uploadingPhoto" @click="choosePhoto">
                 {{ profile?.avatarUrl ? '更换个人照片' : '上传个人照片' }}
               </el-button>
-              <small>支持 JPG、PNG，最大 3 MB</small>
+              <small>支持 JPG、PNG，原图最大 20 MB，上传前自动压缩</small>
             </div>
           </aside>
         </div>
