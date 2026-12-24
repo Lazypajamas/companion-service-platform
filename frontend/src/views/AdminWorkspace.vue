@@ -134,7 +134,7 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 
 <template>
   <main class="page" v-loading="loading">
-    <div class="admin-head">
+    <div v-if="tab === 'home'" class="admin-head">
       <div>
         <p class="eyebrow">机构运营中心</p>
         <h1 class="page-title">把真实需求交给合适的陪伴师</h1>
@@ -143,7 +143,7 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
       <div class="admin-head-status"><i></i><div><strong>服务运行正常</strong><span>订单与消息实时同步</span></div></div>
     </div>
 
-    <section class="grid grid-3 stats">
+    <section v-if="tab === 'home'" class="grid grid-3 stats">
       <div class="card stat-card" :class="{ active: dashboardSelection === 'ALL' }" @click="filterOrders('ALL')">
         <span class="soft-label">全部订单</span><div class="value">{{ dashboard.totalOrders }}</div><small>点击查看全部</small>
       </div>
@@ -167,6 +167,10 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
     <el-tabs v-model="tab" class="admin-tabs">
       <el-tab-pane :label="`服务订单 (${orders.length})`" name="orders">
         <section class="card">
+          <div class="section-head">
+            <h2>服务订单</h2>
+            <span class="muted">共 {{ orders.length }} 个订单</span>
+          </div>
           <div v-if="orderFilter !== 'ALL'" class="filter-row">
             <span>当前筛选：<strong>{{ statusText[orderFilter] }}</strong>，共 {{ filteredOrders.length }} 个订单</span>
             <el-button text type="primary" @click="clearOrderFilter">清除筛选</el-button>
@@ -239,6 +243,10 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 
       <el-tab-pane :label="`取消审核 (${cancelReviews.length})`" name="cancel">
         <section class="card">
+          <div class="section-head">
+            <h2>取消审核</h2>
+            <span class="muted">待处理 {{ cancelReviews.length }} 项</span>
+          </div>
           <el-table v-if="cancelReviews.length" :data="cancelReviews">
             <el-table-column prop="orderId" label="订单" width="80"><template #default="{ row }">#{{ row.orderId }}</template></el-table-column>
             <el-table-column prop="childName" label="孩子" min-width="100" />
