@@ -86,6 +86,11 @@ async function openStudentDetail(student: StudentListItem) {
   }
 }
 
+function openStudentOrder(orderId: number) {
+  studentDrawer.value = false
+  router.push(`/admin/orders/${orderId}`)
+}
+
 async function submitReview() {
   if (!currentTutor.value) return
   saving.value = true
@@ -367,13 +372,24 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
               <span class="muted">共 {{ studentDetail.orders.length }} 个</span>
             </div>
             <div v-if="studentDetail.orders.length" class="student-order-list">
-              <article v-for="order in studentDetail.orders" :key="order.id" class="student-order-card">
+              <article
+                v-for="order in studentDetail.orders"
+                :key="order.id"
+                class="student-order-card"
+                role="link"
+                tabindex="0"
+                @click="openStudentOrder(order.id)"
+                @keyup.enter="openStudentOrder(order.id)"
+              >
                 <div class="student-order-head">
                   <div>
                     <strong>{{ serviceText[order.serviceType] }}<template v-if="order.subject"> · {{ order.subject }}</template></strong>
                     <small>#{{ order.id }} · {{ formatDate(order.createdAt) }}</small>
                   </div>
-                  <el-tag :type="statusType(order.status)">{{ statusText[order.status] }}</el-tag>
+                  <div class="student-order-status">
+                    <el-tag :type="statusType(order.status)">{{ statusText[order.status] }}</el-tag>
+                    <span class="order-arrow">→</span>
+                  </div>
                 </div>
                 <div class="student-order-meta">
                   <span>陪伴师：{{ order.tutorName }}</span>
@@ -463,8 +479,12 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 .student-order-title { display: flex; justify-content: space-between; align-items: center; }
 .student-order-title h3 { margin: 0; }
 .student-order-list { display: grid; gap: 10px; margin-top: 12px; }
-.student-order-card { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fbfdfb; }
+.student-order-card { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fbfdfb; cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; outline: none; }
+.student-order-card:hover, .student-order-card:focus-visible { transform: translateY(-2px); border-color: #a9cdbd; box-shadow: 0 10px 24px rgba(28,75,61,.1); }
 .student-order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.student-order-status { display: flex; align-items: center; gap: 8px; }
+.order-arrow { color: var(--brand); font-size: 17px; transition: transform .18s ease; }
+.student-order-card:hover .order-arrow { transform: translateX(3px); }
 .student-order-head strong, .student-order-head small { display: block; }
 .student-order-head small { margin-top: 4px; color: var(--muted); font-size: 11px; }
 .student-order-meta { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 11px 0; color: var(--muted); font-size: 12px; }
