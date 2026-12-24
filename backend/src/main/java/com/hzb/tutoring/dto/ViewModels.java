@@ -16,7 +16,8 @@ public final class ViewModels {
                              Enums.GradeBand gradeBand, Enums.LessonMode lessonMode) {}
     public record TutorProfile(Long id, Long userId, String displayName, String education, String bio,
                                Enums.ApprovalStatus approvalStatus, String reviewNote,
-                               List<Capability> capabilities) {}
+                               List<Capability> capabilities, LocalDateTime submittedAt,
+                               LocalDateTime approvedAt) {}
     public record Application(Long id, Long orderId, Long tutorId, String tutorName, String education,
                               String message, Enums.ApplicationStatus status, LocalDateTime appliedAt) {}
     public record Appointment(Long id, Long orderId, Long tutorId, String tutorName,

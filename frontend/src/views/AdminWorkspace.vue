@@ -21,6 +21,8 @@ const students = ref<StudentListItem[]>([])
 const cancelReviews = ref<CancelReview[]>([])
 const reviewDialog = ref(false)
 const currentTutor = ref<TutorProfile>()
+const detailDrawer = ref(false)
+const selectedTutor = ref<TutorProfile>()
 const reviewForm = reactiveReview()
 const saving = ref(false)
 const filteredOrders = computed(() =>
@@ -60,7 +62,13 @@ function openReview(tutor: TutorProfile, status: 'APPROVED' | 'REJECTED') {
   currentTutor.value = tutor
   reviewForm.status = status
   reviewForm.note = ''
+  detailDrawer.value = false
   reviewDialog.value = true
+}
+
+function openTutorDetail(tutor: TutorProfile) {
+  selectedTutor.value = tutor
+  detailDrawer.value = true
 }
 
 async function submitReview() {
@@ -210,13 +218,16 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
               </template>
             </el-table-column>
             <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.approvalStatus)">{{ statusText[row.approvalStatus] }}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="180">
+            <el-table-column label="操作" width="260">
               <template #default="{ row }">
-                <div v-if="row.approvalStatus !== 'APPROVED'" class="review-actions">
-                  <el-button size="small" type="primary" @click="openReview(row, 'APPROVED')">通过</el-button>
-                  <el-button size="small" type="danger" plain @click="openReview(row, 'REJECTED')">驳回</el-button>
+                <div class="table-actions">
+                  <el-button size="small" @click="openTutorDetail(row)">查看详情</el-button>
+                  <template v-if="row.approvalStatus !== 'APPROVED'">
+                    <el-button size="small" type="primary" @click="openReview(row, 'APPROVED')">通过</el-button>
+                    <el-button size="small" type="danger" plain @click="openReview(row, 'REJECTED')">驳回</el-button>
+                  </template>
+                  <span v-else class="muted small">已认证</span>
                 </div>
-                <span v-else class="muted small">已认证</span>
               </template>
             </el-table-column>
           </el-table>
@@ -270,6 +281,48 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
       <el-input v-model="reviewForm.note" type="textarea" :rows="3" :placeholder="reviewForm.status === 'APPROVED' ? '审核备注（可选）' : '请填写需要修改的内容'" />
       <template #footer><el-button @click="reviewDialog = false">取消</el-button><el-button :type="reviewForm.status === 'APPROVED' ? 'primary' : 'danger'" :loading="saving" @click="submitReview">确认</el-button></template>
     </el-dialog>
+
+    <el-drawer v-model="detailDrawer" title="教师详情" size="560px">
+      <template v-if="selectedTutor">
+        <div class="teacher-detail-head">
+          <div class="detail-avatar">{{ selectedTutor.displayName.slice(0, 1) }}</div>
+          <div>
+            <h2>{{ selectedTutor.displayName }}</h2>
+            <p>{{ selectedTutor.education }}</p>
+          </div>
+          <el-tag :type="statusType(selectedTutor.approvalStatus)">{{ statusText[selectedTutor.approvalStatus] }}</el-tag>
+        </div>
+
+        <div class="detail-block">
+          <h3>个人介绍</h3>
+          <p class="detail-copy">{{ selectedTutor.bio }}</p>
+        </div>
+
+        <div class="detail-block">
+          <h3>服务能力</h3>
+          <div class="detail-capabilities">
+            <div v-for="cap in selectedTutor.capabilities" :key="`${cap.serviceType}-${cap.subject}-${cap.gradeBand}-${cap.lessonMode}`" class="detail-capability">
+              <span class="cap-icon">{{ serviceText[cap.serviceType].slice(0, 1) }}</span>
+              <div><strong>{{ serviceText[cap.serviceType] }}</strong><small>{{ cap.subject || gradeText[cap.gradeBand] }} · {{ gradeText[cap.gradeBand] }} · {{ cap.lessonMode === 'ONLINE' ? '线上' : '线下' }}</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <h3>审核信息</h3>
+          <div class="detail-meta-grid">
+            <div><span>提交时间</span><strong>{{ formatDate(selectedTutor.submittedAt) }}</strong></div>
+            <div><span>审核时间</span><strong>{{ selectedTutor.approvedAt ? formatDate(selectedTutor.approvedAt) : '尚未审核' }}</strong></div>
+          </div>
+          <p v-if="selectedTutor.reviewNote" class="detail-review-note"><b>审核意见：</b>{{ selectedTutor.reviewNote }}</p>
+        </div>
+
+        <div v-if="selectedTutor.approvalStatus !== 'APPROVED'" class="drawer-actions">
+          <el-button type="danger" plain @click="openReview(selectedTutor, 'REJECTED')">驳回资料</el-button>
+          <el-button type="primary" @click="openReview(selectedTutor, 'APPROVED')">审核通过</el-button>
+        </div>
+      </template>
+    </el-drawer>
   </main>
 </template>
 
@@ -304,8 +357,29 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 :deep(.el-table__row) { cursor: pointer; }
 .avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #dcebd1; color: var(--brand-dark); font-size: 19px; font-weight: 800; }
 .cap-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
-.review-actions { display: flex; justify-content: flex-end; }
+.table-actions { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .teacher-cell { display: flex; align-items: center; gap: 11px; }
 .small { font-size: 12px; }
+.teacher-detail-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 8px 0 22px; border-bottom: 1px solid var(--line); }
+.detail-avatar { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(145deg, #dff1d5, #c7e5b9); color: var(--brand-dark); font-size: 23px; font-weight: 850; }
+.teacher-detail-head h2 { margin: 0 0 4px; font-size: 22px; }
+.teacher-detail-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.detail-block { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.detail-block:last-of-type { border-bottom: 0; }
+.detail-block h3 { margin: 0 0 12px; font-size: 16px; }
+.detail-copy { margin: 0; color: #52645c; line-height: 1.85; white-space: pre-wrap; }
+.detail-capabilities { display: grid; gap: 9px; }
+.detail-capability { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 12px; background: #f5f9f6; border: 1px solid #e2ebe5; }
+.cap-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #dcefd8; color: var(--brand-dark); font-weight: 800; }
+.detail-capability strong, .detail-capability small { display: block; }
+.detail-capability strong { font-size: 13px; }
+.detail-capability small { color: var(--muted); margin-top: 2px; }
+.detail-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.detail-meta-grid > div { padding: 12px; border-radius: 11px; background: #f7faf8; }
+.detail-meta-grid span, .detail-meta-grid strong { display: block; }
+.detail-meta-grid span { color: var(--muted); font-size: 11px; }
+.detail-meta-grid strong { font-size: 13px; margin-top: 4px; }
+.detail-review-note { margin: 12px 0 0; padding: 12px; border-radius: 11px; color: #8a5c22; background: #fff7e8; line-height: 1.7; }
+.drawer-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 22px; }
 </style>
 

@@ -20,6 +20,8 @@ export interface TutorProfile {
   approvalStatus: ApprovalStatus
   reviewNote?: string
   capabilities: Capability[]
+  submittedAt?: string
+  approvedAt?: string
 }
 export interface Application {
   id: number
