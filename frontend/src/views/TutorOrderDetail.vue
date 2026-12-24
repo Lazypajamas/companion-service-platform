@@ -175,6 +175,10 @@ onMounted(load)
               <strong>成长记录已提交</strong>
               <p>{{ appointment.report.studyCompletion }}</p>
             </div>
+            <div v-if="appointment.status === 'COMPLETED'" class="parent-feedback-card" :class="{ pending: !appointment.parentFeedback }">
+              <div class="feedback-title"><strong>家长反馈</strong><span>{{ appointment.parentFeedback ? '已收到' : '等待家长反馈' }}</span></div>
+              <p>{{ appointment.parentFeedback || '家长暂未提交反馈' }}</p>
+            </div>
           </article>
         </div>
         <div v-else class="card empty">管理员尚未安排具体服务时间。</div>
@@ -220,6 +224,13 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .submitted-report { margin-top: 14px; padding: 12px; border-radius: 12px; background: #f3f8f4; }
 .cancel-info { margin-top: 14px; padding: 11px 13px; border-radius: 10px; background: #fff7ed; color: #925c26; line-height: 1.7; }
 .submitted-report p { color: var(--muted); margin: 5px 0 0; }
+.parent-feedback-card { margin-top: 12px; padding: 13px 14px; border-radius: 12px; background: #fff8ed; border: 1px solid #f4dfbe; }
+.parent-feedback-card.pending { background: #f7f8f7; border-color: var(--line); }
+.feedback-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.feedback-title strong { color: #a35b13; }
+.parent-feedback-card.pending .feedback-title strong { color: var(--muted); }
+.feedback-title span { color: var(--muted); font-size: 11px; }
+.parent-feedback-card p { margin: 8px 0 0; color: #596961; line-height: 1.7; white-space: pre-wrap; }
 .report-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .report-form :deep(.el-form-item:first-child), .report-form :deep(.el-form-item:last-child) { grid-column: 1 / -1; }
 .preserve { white-space: pre-wrap; line-height: 1.8; color: #52645c; }

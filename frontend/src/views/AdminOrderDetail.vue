@@ -249,6 +249,10 @@ onMounted(load)
               <el-button type="primary" @click="resolveCancellation(appointment.id, 'CANCEL')">同意取消</el-button>
             </div>
             <div v-if="appointment.report" class="report-summary"><b>成长记录</b><p>{{ appointment.report.studyCompletion }}</p></div>
+            <div v-if="appointment.status === 'COMPLETED'" class="admin-feedback-card" :class="{ pending: !appointment.parentFeedback }">
+              <strong>家长反馈</strong>
+              <p>{{ appointment.parentFeedback || '家长暂未提交反馈' }}</p>
+            </div>
           </article>
         </div>
         <div v-else class="card empty">尚未安排服务时间。</div>
@@ -320,6 +324,11 @@ dd { margin: 7px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .appointment-list { display: grid; gap: 10px; }
 .report-summary { margin-top: 12px; background: #f5f9f5; padding: 12px; border-radius: 10px; }
 .report-summary p { color: var(--muted); margin: 5px 0 0; }
+.admin-feedback-card { margin-top: 12px; padding: 12px 14px; border-radius: 11px; background: #fff8ed; border: 1px solid #f4dfbe; }
+.admin-feedback-card.pending { background: #f7f8f7; border-color: var(--line); }
+.admin-feedback-card strong { color: #a35b13; font-size: 13px; }
+.admin-feedback-card.pending strong { color: var(--muted); }
+.admin-feedback-card p { margin: 6px 0 0; color: #596961; line-height: 1.7; white-space: pre-wrap; }
 .cancel-info { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #925c26; }
 .cancel-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .schedule-date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
