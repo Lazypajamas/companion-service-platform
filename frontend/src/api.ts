@@ -68,6 +68,14 @@ export const gradeText: Record<string, string> = {
 
 export const modeText: Record<string, string> = { ONLINE: '线上', OFFLINE: '线下' }
 
+export function applicationTone(status: string) {
+  if (status === 'APPLIED') return 'app-status--applied'
+  if (status === 'SHORTLISTED') return 'app-status--shortlisted'
+  if (status === 'SELECTED') return 'app-status--selected'
+  if (status === 'NOT_SHORTLISTED' || status === 'REJECTED_BY_PARENT') return 'app-status--muted'
+  return 'app-status--muted'
+}
+
 export function formatDate(value?: string) {
   if (!value) return '—'
   return new Date(value).toLocaleString('zh-CN', {

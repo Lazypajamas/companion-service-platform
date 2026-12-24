@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { CircleCheck, Clock, Plus, Tickets } from '@element-plus/icons-vue'
-import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
+import { api, applicationTone, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Application, Capability, Dashboard, GradeBand, LessonMode, OrderSummary, ServiceType, TutorProfile } from '../types'
 
 const router = useRouter()
@@ -274,7 +274,7 @@ watch(() => [route.query.tab, route.query.filter], applyRouteTab, { immediate: t
         <div v-if="applications.length" class="application-list">
           <article v-for="application in applications" :key="application.id" class="card application">
             <div>
-              <div class="app-head"><strong>订单 #{{ application.orderId }}</strong><el-tag :type="tagType(application.status)">{{ statusText[application.status] }}</el-tag></div>
+              <div class="app-head"><strong>订单 #{{ application.orderId }}</strong><el-tag class="application-status" :class="applicationTone(application.status)">{{ statusText[application.status] }}</el-tag></div>
               <p>“{{ application.message }}”</p>
               <small>{{ formatDate(application.appliedAt) }}</small>
             </div>

@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
+import { api, applicationTone, formatDate, gradeText, modeText, serviceText, statusText } from '../api'
 import type { Application, OrderDetail } from '../types'
 
 const route = useRoute()
@@ -86,13 +86,6 @@ async function cancelOrder() {
   await load()
 }
 
-function applicationTag(status: string) {
-  if (status === 'SELECTED') return 'success'
-  if (status === 'SHORTLISTED') return 'warning'
-  if (status === 'APPLIED') return ''
-  return 'info'
-}
-
 onMounted(load)
 </script>
 
@@ -154,7 +147,7 @@ onMounted(load)
               <div class="app-title">
                 <strong>{{ application.tutorName }}</strong>
                 <div class="app-actions">
-                  <el-tag :type="applicationTag(application.status)">{{ statusText[application.status] }}</el-tag>
+                  <el-tag class="application-status" :class="applicationTone(application.status)">{{ statusText[application.status] }}</el-tag>
                   <el-button
                     v-if="detail.summary.status === 'RECRUITING' && application.status === 'APPLIED'"
                     size="small"
