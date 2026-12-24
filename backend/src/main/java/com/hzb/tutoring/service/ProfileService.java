@@ -156,6 +156,43 @@ public class ProfileService {
                 .toList();
     }
 
+    public ViewModels.StudentDetail studentDetail(Long childId) {
+        ChildProfile child = childMapper.selectById(childId);
+        if (child == null) throw BusinessException.notFound("学生档案不存在");
+        AppUser parent = userMapper.selectById(child.getParentId());
+        List<CompanionOrder> orders = orderMapper.selectList(new LambdaQueryWrapper<CompanionOrder>()
+                .eq(CompanionOrder::getChildId, childId)
+                .orderByDesc(CompanionOrder::getCreatedAt));
+        long active = orders.stream().filter(order ->
+                order.getStatus() == Enums.OrderStatus.ACTIVE
+                        || order.getStatus() == Enums.OrderStatus.RECRUITING
+                        || order.getStatus() == Enums.OrderStatus.PARENT_SELECTING).count();
+        long completed = orders.stream()
+                .mapToLong(order -> order.getCompletedSessions() == null ? 0 : order.getCompletedSessions())
+                .sum();
+        ViewModels.StudentListItem profile = new ViewModels.StudentListItem(
+                child.getId(), child.getName(), child.getGradeBand(), child.getNotes(),
+                child.getParentId(),
+                parent == null ? "未知家长" : parent.getDisplayName(),
+                parent == null ? "" : parent.getUsername(),
+                orders.size(), active, completed
+        );
+        List<ViewModels.StudentOrder> orderViews = orders.stream().map(order -> {
+            String tutorName = "待选择";
+            if (order.getTutorId() != null) {
+                TutorProfile tutor = tutorMapper.selectById(order.getTutorId());
+                AppUser tutorUser = tutor == null ? null : userMapper.selectById(tutor.getUserId());
+                if (tutorUser != null) tutorName = tutorUser.getDisplayName();
+            }
+            return new ViewModels.StudentOrder(
+                    order.getId(), order.getServiceType(), order.getSubject(), tutorName,
+                    order.getStatus(), order.getScheduleText(), order.getLessonMode(),
+                    order.getCompletedSessions(), order.getTotalSessions(), order.getCreatedAt()
+            );
+        }).toList();
+        return new ViewModels.StudentDetail(profile, orderViews);
+    }
+
     public void reviewTutor(Long profileId, Requests.ReviewTutor request) {
         TutorProfile profile = tutorMapper.selectById(profileId);
         if (profile == null) throw BusinessException.notFound("陪伴师资料不存在");

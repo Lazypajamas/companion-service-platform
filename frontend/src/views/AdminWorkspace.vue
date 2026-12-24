@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, formatDate, gradeText, serviceText, statusText } from '../api'
-import type { CancelReview, Dashboard, OrderSummary, StudentListItem, TutorProfile } from '../types'
+import type { CancelReview, Dashboard, OrderSummary, StudentDetail, StudentListItem, TutorProfile } from '../types'
 
 const router = useRouter()
 const route = useRoute()
@@ -23,6 +23,10 @@ const reviewDialog = ref(false)
 const currentTutor = ref<TutorProfile>()
 const detailDrawer = ref(false)
 const selectedTutor = ref<TutorProfile>()
+const studentDrawer = ref(false)
+const studentLoading = ref(false)
+const selectedStudent = ref<StudentListItem>()
+const studentDetail = ref<StudentDetail>()
 const reviewForm = reactive({
   status: 'APPROVED' as 'APPROVED' | 'REJECTED',
   note: ''
@@ -51,7 +55,7 @@ async function load() {
 }
 
 function statusType(status: string) {
-  if (status === 'ACTIVE' || status === 'APPROVED') return 'success'
+  if (status === 'ACTIVE' || status === 'APPROVED' || status === 'COMPLETED') return 'success'
   if (status === 'RECRUITING' || status === 'PARENT_SELECTING' || status === 'PENDING') return 'warning'
   if (status === 'REJECTED') return 'danger'
   return 'info'
@@ -68,6 +72,18 @@ function openReview(tutor: TutorProfile, status: 'APPROVED' | 'REJECTED') {
 function openTutorDetail(tutor: TutorProfile) {
   selectedTutor.value = tutor
   detailDrawer.value = true
+}
+
+async function openStudentDetail(student: StudentListItem) {
+  selectedStudent.value = student
+  studentDetail.value = undefined
+  studentDrawer.value = true
+  studentLoading.value = true
+  try {
+    studentDetail.value = await api.get<any, StudentDetail>(`/admin/students/${student.id}`)
+  } finally {
+    studentLoading.value = false
+  }
 }
 
 async function submitReview() {
@@ -239,7 +255,7 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
             <h2>学生列表</h2>
             <span class="muted">按年级排序，展示学生档案与家长信息</span>
           </div>
-          <el-table :data="students" style="width:100%">
+          <el-table :data="students" style="width:100%" class="clickable-table" @row-click="openStudentDetail">
             <el-table-column prop="name" label="学生" min-width="110" />
             <el-table-column label="年级" width="90"><template #default="{ row }">{{ gradeText[row.gradeBand] }}</template></el-table-column>
             <el-table-column label="家长" min-width="150"><template #default="{ row }"><div>{{ row.parentName }}</div><div class="muted small">{{ row.parentUsername }}</div></template></el-table-column>
@@ -322,6 +338,59 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
         </div>
       </template>
     </el-drawer>
+
+    <el-drawer v-model="studentDrawer" title="学生详情" size="620px">
+      <div v-loading="studentLoading" class="student-detail">
+        <template v-if="studentDetail">
+          <div class="student-detail-head">
+            <div class="student-detail-avatar">{{ studentDetail.profile.name.slice(0, 1) }}</div>
+            <div>
+              <h2>{{ studentDetail.profile.name }}</h2>
+              <p>{{ gradeText[studentDetail.profile.gradeBand] }} · 家长 {{ studentDetail.profile.parentName }}（{{ studentDetail.profile.parentUsername }}）</p>
+            </div>
+          </div>
+
+          <div class="student-summary-grid">
+            <div><span>订单总数</span><strong>{{ studentDetail.profile.totalOrders }}</strong></div>
+            <div><span>进行中</span><strong>{{ studentDetail.profile.activeOrders }}</strong></div>
+            <div><span>完成服务</span><strong>{{ studentDetail.profile.completedSessions }}</strong></div>
+          </div>
+
+          <div class="detail-block">
+            <h3>成长备注</h3>
+            <p class="detail-copy">{{ studentDetail.profile.notes || '暂未填写成长备注' }}</p>
+          </div>
+
+          <div class="detail-block">
+            <div class="student-order-title">
+              <h3>服务订单</h3>
+              <span class="muted">共 {{ studentDetail.orders.length }} 个</span>
+            </div>
+            <div v-if="studentDetail.orders.length" class="student-order-list">
+              <article v-for="order in studentDetail.orders" :key="order.id" class="student-order-card">
+                <div class="student-order-head">
+                  <div>
+                    <strong>{{ serviceText[order.serviceType] }}<template v-if="order.subject"> · {{ order.subject }}</template></strong>
+                    <small>#{{ order.id }} · {{ formatDate(order.createdAt) }}</small>
+                  </div>
+                  <el-tag :type="statusType(order.status)">{{ statusText[order.status] }}</el-tag>
+                </div>
+                <div class="student-order-meta">
+                  <span>陪伴师：{{ order.tutorName }}</span>
+                  <span>{{ order.lessonMode === 'ONLINE' ? '线上' : '线下' }}</span>
+                  <span>{{ order.scheduleText }}</span>
+                </div>
+                <div class="student-order-progress">
+                  <span>服务进度 {{ order.completedSessions }} / {{ order.totalSessions }}</span>
+                  <el-progress :percentage="Math.round(order.completedSessions / order.totalSessions * 100)" />
+                </div>
+              </article>
+            </div>
+            <div v-else class="empty">该学生还没有服务订单</div>
+          </div>
+        </template>
+      </div>
+    </el-drawer>
   </main>
 </template>
 
@@ -380,5 +449,25 @@ watch(() => route.query.tab, applyRouteTab, { immediate: true })
 .detail-meta-grid strong { font-size: 13px; margin-top: 4px; }
 .detail-review-note { margin: 12px 0 0; padding: 12px; border-radius: 11px; color: #8a5c22; background: #fff7e8; line-height: 1.7; }
 .drawer-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 22px; }
+.clickable-table :deep(.el-table__row) { cursor: pointer; }
+.student-detail { min-height: 220px; }
+.student-detail-head { display: flex; align-items: center; gap: 14px; padding: 6px 0 20px; }
+.student-detail-avatar { width: 62px; height: 62px; border-radius: 20px; display: grid; place-items: center; background: linear-gradient(145deg, #dff1d5, #c7e5b9); color: var(--brand-dark); font-size: 24px; font-weight: 850; }
+.student-detail-head h2 { margin: 0 0 5px; font-size: 24px; }
+.student-detail-head p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.student-summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 4px; }
+.student-summary-grid > div { padding: 14px; border-radius: 14px; background: linear-gradient(145deg, #f1f8f4, #e9f4ee); border: 1px solid #dfece4; }
+.student-summary-grid span, .student-summary-grid strong { display: block; }
+.student-summary-grid span { color: var(--muted); font-size: 11px; }
+.student-summary-grid strong { color: var(--brand-dark); font-size: 24px; margin-top: 3px; }
+.student-order-title { display: flex; justify-content: space-between; align-items: center; }
+.student-order-title h3 { margin: 0; }
+.student-order-list { display: grid; gap: 10px; margin-top: 12px; }
+.student-order-card { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fbfdfb; }
+.student-order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.student-order-head strong, .student-order-head small { display: block; }
+.student-order-head small { margin-top: 4px; color: var(--muted); font-size: 11px; }
+.student-order-meta { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 11px 0; color: var(--muted); font-size: 12px; }
+.student-order-progress { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; }
 </style>
 

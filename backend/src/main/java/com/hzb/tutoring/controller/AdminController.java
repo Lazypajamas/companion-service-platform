@@ -54,6 +54,11 @@ public class AdminController {
         return ApiResponse.ok(profileService.studentProfiles());
     }
 
+    @GetMapping("/students/{id}")
+    public ApiResponse<ViewModels.StudentDetail> student(@PathVariable Long id) {
+        return ApiResponse.ok(profileService.studentDetail(id));
+    }
+
     @PostMapping("/tutors/{id}/review")
     public ApiResponse<Void> review(
             @PathVariable Long id,

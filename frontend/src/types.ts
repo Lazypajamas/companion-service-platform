@@ -127,4 +127,20 @@ export interface StudentListItem {
   activeOrders: number
   completedSessions: number
 }
+export interface StudentOrder {
+  id: number
+  serviceType: ServiceType
+  subject?: string
+  tutorName: string
+  status: OrderStatus
+  scheduleText: string
+  lessonMode: LessonMode
+  completedSessions: number
+  totalSessions: number
+  createdAt: string
+}
+export interface StudentDetail {
+  profile: StudentListItem
+  orders: StudentOrder[]
+}
 

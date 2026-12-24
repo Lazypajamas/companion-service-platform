@@ -73,6 +73,9 @@ class WorkflowServiceTest {
                 Enums.LessonMode.OFFLINE, "提升英语阅读信心", "遇到生词容易畏难",
                 "周二、周五 19:30-21:00", "福州市测试地址", 1
         ));
+        ViewModels.StudentDetail studentDetail = profileService.studentDetail(child.id());
+        assertThat(studentDetail.profile().name()).isEqualTo("小测试");
+        assertThat(studentDetail.orders()).hasSize(1);
         AppUser admin = userMapper.selectOne(new LambdaQueryWrapper<AppUser>()
                 .eq(AppUser::getUsername, "admin"));
         orderService.publish(admin.getId(), created.summary().id());
